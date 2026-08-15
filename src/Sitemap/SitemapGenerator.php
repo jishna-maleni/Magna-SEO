@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Magna\Seo\Sitemap;
 
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use Magna\Seo\Registry\SeoSourceRegistry;
 use Magna\Seo\Subjects\SeoSubject;
+use Throwable;
 
 /**
  * Builds the sitemap index and per-source child sitemaps from the registered
@@ -52,8 +54,16 @@ final class SitemapGenerator
             return null;
         }
 
-        return Cache::remember('seo:sitemap:child:'.$handle, $this->ttl(), function () use ($source): string {
-            $body = '';
+        $key = 'seo:sitemap:child:'.$handle;
+        $cached = Cache::get($key);
+        if (is_string($cached)) {
+            return $cached;
+        }
+
+        $body = '';
+        $complete = true;
+
+        try {
             $source->chunk(function (array $subjects) use (&$body): void {
                 foreach ($subjects as $subject) {
                     if ($subject->indexable && $subject->url !== '') {
@@ -61,12 +71,27 @@ final class SitemapGenerator
                     }
                 }
             });
+        } catch (Throwable $e) {
+            // A faulty source must not 500 the sitemap for the whole site.
+            $complete = false;
+            Log::warning('SEO sitemap: a source failed while building.', [
+                'source' => $handle,
+                'exception' => $e->getMessage(),
+            ]);
+        }
 
-            return '<?xml version="1.0" encoding="UTF-8"?>'."\n"
-                .'<urlset '.self::URLSET_NS.'>'."\n"
-                .$body
-                .'</urlset>'."\n";
-        });
+        $xml = '<?xml version="1.0" encoding="UTF-8"?>'."\n"
+            .'<urlset '.self::URLSET_NS.'>'."\n"
+            .$body
+            .'</urlset>'."\n";
+
+        // Only cache a complete build, so a transient source failure is retried on
+        // the next request rather than served stale for the whole TTL.
+        if ($complete) {
+            Cache::put($key, $xml, $this->ttl());
+        }
+
+        return $xml;
     }
 
     private function renderUrl(SeoSubject $subject): string

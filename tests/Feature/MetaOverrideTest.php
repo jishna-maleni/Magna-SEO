@@ -59,6 +59,27 @@ final class MetaOverrideTest extends TestCase
         $this->assertSame('app', $head->metaNames['twitter:card']);
     }
 
+    public function test_a_dangerous_canonical_override_falls_back_to_the_safe_url(): void
+    {
+        $override = new SeoMeta(['canonical_url' => 'javascript:alert(1)']);
+
+        $head = $this->resolver()->resolve($this->subject(), $override, new SeoSettings);
+
+        // The javascript: scheme is rejected; the canonical falls back to the
+        // subject's own (safe) URL and never emits the hostile value.
+        $this->assertSame('https://example.test/1', $head->links['canonical']);
+        $this->assertStringNotContainsString('javascript:', $head->links['canonical']);
+    }
+
+    public function test_a_safe_canonical_override_is_used(): void
+    {
+        $https = $this->resolver()->resolve($this->subject(), new SeoMeta(['canonical_url' => 'https://canonical.test/x']), new SeoSettings);
+        $this->assertSame('https://canonical.test/x', $https->links['canonical']);
+
+        $relative = $this->resolver()->resolve($this->subject(), new SeoMeta(['canonical_url' => '/root-relative']), new SeoSettings);
+        $this->assertSame('/root-relative', $relative->links['canonical']);
+    }
+
     public function test_override_can_force_noindex_with_advanced_directives(): void
     {
         $override = new SeoMeta([

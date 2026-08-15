@@ -6,8 +6,10 @@ namespace Magna\Seo\Tests\Feature;
 
 use Magna\Docs\Models\DocPage;
 use Magna\Seo\Models\SeoScan;
+use Magna\Seo\Registry\SeoSourceRegistry;
 use Magna\Seo\Scan\Severity;
 use Magna\Seo\Scan\SiteScanner;
+use Magna\Seo\Tests\Support\FakeSeoSubjectSource;
 use Magna\Testing\PluginTestCase;
 
 final class SiteScannerTest extends PluginTestCase
@@ -46,6 +48,20 @@ final class SiteScannerTest extends PluginTestCase
 
         $issue = $scan->issues()->firstOrFail();
         $this->assertSame(Severity::Warning, $issue->severity);
+    }
+
+    public function test_a_failing_source_is_skipped_not_fatal(): void
+    {
+        $this->publish('a', 'Alpha');
+
+        // A source that throws while streaming must not abort the whole scan.
+        $this->app->make(SeoSourceRegistry::class)
+            ->register(new FakeSeoSubjectSource('boom', [], throwOnChunk: true));
+
+        $scan = $this->app->make(SiteScanner::class)->scan();
+
+        $this->assertInstanceOf(SeoScan::class, $scan);
+        $this->assertSame(1, $scan->url_count); // the docs page was still scanned
     }
 
     public function test_a_clean_site_records_a_scan_with_no_issues(): void

@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace Magna\Seo\Scan;
 
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Magna\Seo\Contracts\ScanCheck;
 use Magna\Seo\Models\SeoScan;
 use Magna\Seo\Models\SeoScanIssue;
 use Magna\Seo\Registry\SeoSourceRegistry;
+use Throwable;
 
 /**
  * Runs the static (no-HTTP) site scan: it streams every source's indexable
@@ -79,13 +81,22 @@ final class SiteScanner
     {
         $subjects = [];
         foreach ($this->registry->all() as $handle => $source) {
-            $source->chunk(function (array $batch) use (&$subjects, $handle): void {
-                foreach ($batch as $subject) {
-                    if ($subject->indexable) {
-                        $subjects[] = new ScannedSubject($handle, $subject);
+            // A single faulty source must not abort the whole scan; log it and
+            // move on, so the rest of the site is still checked.
+            try {
+                $source->chunk(function (array $batch) use (&$subjects, $handle): void {
+                    foreach ($batch as $subject) {
+                        if ($subject->indexable) {
+                            $subjects[] = new ScannedSubject($handle, $subject);
+                        }
                     }
-                }
-            });
+                });
+            } catch (Throwable $e) {
+                Log::warning('SEO scan: a source failed and was skipped.', [
+                    'source' => $handle,
+                    'exception' => $e->getMessage(),
+                ]);
+            }
         }
 
         return $subjects;

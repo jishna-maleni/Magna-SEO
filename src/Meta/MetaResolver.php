@@ -121,11 +121,29 @@ final class MetaResolver
     private function resolveCanonical(SeoSubject $subject, ?SeoMeta $override): ?string
     {
         $overrideCanonical = $this->trimmed($override?->canonical_url);
-        if ($overrideCanonical !== null) {
+        if ($overrideCanonical !== null && $this->isSafeUrl($overrideCanonical)) {
             return $overrideCanonical;
         }
 
-        return $subject->url !== '' ? $subject->url : null;
+        // A missing or unsafe override falls back to the subject's own URL rather
+        // than dropping the canonical entirely.
+        return ($subject->url !== '' && $this->isSafeUrl($subject->url)) ? $subject->url : null;
+    }
+
+    /**
+     * A canonical/og:url must be an http(s) URL or a root-relative path. This
+     * rejects an author-set override with a dangerous scheme (javascript:, data:)
+     * before it is emitted into a <link> or og:url.
+     */
+    private function isSafeUrl(string $url): bool
+    {
+        if (str_starts_with($url, '/') && ! str_starts_with($url, '//')) {
+            return true;
+        }
+
+        $scheme = strtolower((string) parse_url($url, PHP_URL_SCHEME));
+
+        return in_array($scheme, ['http', 'https'], true);
     }
 
     /**

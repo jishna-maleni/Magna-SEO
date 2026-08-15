@@ -21,6 +21,7 @@ final class FakeSeoSubjectSource implements SeoSubjectSource
         private readonly string $handle = 'fake',
         private array $subjects = [],
         private readonly bool $throwOnResolve = false,
+        private readonly bool $throwOnChunk = false,
     ) {}
 
     public function handle(): string
@@ -44,6 +45,10 @@ final class FakeSeoSubjectSource implements SeoSubjectSource
 
     public function chunk(callable $callback, int $size = 500): void
     {
+        if ($this->throwOnChunk) {
+            throw new RuntimeException('chunk failed');
+        }
+
         foreach (array_chunk(array_values($this->subjects), max(1, $size)) as $batch) {
             $callback($batch);
         }
