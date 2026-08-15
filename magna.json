@@ -1,0 +1,28 @@
+{
+    "name": "magna/seo",
+    "displayName": "Magna SEO",
+    "description": "One SEO layer for every surface — rendered pages, docs, and the delivery API. Titles, descriptions, canonicals, robots, Open Graph, Twitter cards, JSON-LD structured data, XML sitemaps and redirects.",
+    "version": "0.1.0",
+    "author": "Magna Team",
+    "license": "MIT",
+    "compat": {
+        "magna": "^1.0",
+        "php": "^8.3"
+    },
+    "entry": "Magna\\Seo\\SeoPlugin",
+    "provides": {
+        "apiRoutes": false,
+        "adminNavigation": false
+    },
+    "permissions": [
+        "seo.meta.edit",
+        "seo.settings.manage",
+        "seo.redirects.manage",
+        "seo.scans.run",
+        "seo.integrations.manage"
+    ],
+    "uninstall": {
+        "tables": ["magna_seo_meta"],
+        "contentTypes": []
+    }
+}

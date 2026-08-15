@@ -1,0 +1,66 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Magna\Seo\Schema\Nodes;
+
+use Magna\Seo\Contracts\SchemaNodeFactory;
+use Magna\Seo\Enums\SubjectType;
+use Magna\Seo\Schema\SchemaContext;
+
+/**
+ * An Article node, emitted only for article-typed subjects. Links to the WebPage
+ * as its mainEntityOfPage, to the site identity as publisher, and to the shared
+ * image node, so the article does not duplicate data already in the graph.
+ */
+final class ArticleNodeFactory implements SchemaNodeFactory
+{
+    public function make(SchemaContext $context): array
+    {
+        $subject = $context->subject;
+
+        if ($subject->type !== SubjectType::Article) {
+            return [];
+        }
+
+        $node = ['@type' => 'Article'];
+
+        if ($context->canonical !== null) {
+            $node['@id'] = $context->canonical.'#article';
+        }
+
+        $node['headline'] = $subject->title;
+        $node['inLanguage'] = $subject->locale;
+
+        if ($context->description !== null) {
+            $node['description'] = $context->description;
+        }
+
+        if ($subject->publishedAt !== null) {
+            $node['datePublished'] = $subject->publishedAt->format('c');
+        }
+        $node['dateModified'] = $subject->updatedAt->format('c');
+
+        if ($context->webPageId !== null) {
+            $node['mainEntityOfPage'] = ['@id' => $context->webPageId];
+        }
+
+        if ($context->imageId !== null) {
+            $node['image'] = ['@id' => $context->imageId];
+        }
+
+        if ($subject->author !== null) {
+            $author = ['@type' => 'Person', 'name' => $subject->author->name];
+            if ($subject->author->url !== null) {
+                $author['url'] = $subject->author->url;
+            }
+            $node['author'] = $author;
+        }
+
+        if ($context->hasIdentity) {
+            $node['publisher'] = ['@id' => $context->identityId];
+        }
+
+        return [$node];
+    }
+}

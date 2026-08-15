@@ -1,0 +1,246 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Magna\Seo\Meta;
+
+use Magna\Seo\Enums\SubjectType;
+use Magna\Seo\Head\HeadPayload;
+use Magna\Seo\Models\SeoMeta;
+use Magna\Seo\Settings\SeoSettings;
+use Magna\Seo\Subjects\SeoImage;
+use Magna\Seo\Subjects\SeoSubject;
+
+/**
+ * The one place meta is decided. Given a subject, its optional per-entity
+ * override and the site defaults, it produces a fully-resolved {@see HeadPayload}
+ * that both the HTML renderer and the delivery serialiser consume — so a page,
+ * a doc and the API can never disagree.
+ *
+ * Precedence for every field: per-entity override → template/default → nothing.
+ * Values are returned raw; escaping happens later, in the renderer.
+ */
+final class MetaResolver
+{
+    public function __construct(
+        private readonly TemplateEngine $engine,
+        private readonly IndexabilityPolicy $indexability,
+        private readonly int $descriptionLength = 155,
+    ) {}
+
+    public function resolve(SeoSubject $subject, ?SeoMeta $override, SeoSettings $settings): HeadPayload
+    {
+        $tokens = $this->tokens($subject, $settings);
+
+        $title = $this->resolveTitle($subject, $override, $settings, $tokens);
+        $description = $this->resolveDescription($override, $settings, $tokens);
+        $canonical = $this->resolveCanonical($subject, $override);
+        $image = $subject->primaryImage();
+
+        $names = ['robots' => $this->indexability->robotsContent($subject, $override, $settings)];
+        if ($description !== null) {
+            $names['description'] = $description;
+        }
+
+        $properties = $this->openGraph($subject, $override, $settings, $title, $description, $canonical, $image);
+        $this->twitter($names, $override, $settings, $title, $description, $image);
+
+        $links = [];
+        if ($canonical !== null) {
+            $links['canonical'] = $canonical;
+        }
+
+        return new HeadPayload(
+            title: $title,
+            metaNames: $names,
+            metaProperties: $properties,
+            links: $links,
+            alternates: $this->alternates($subject),
+        );
+    }
+
+    /**
+     * hreflang alternates for a subject. Emitted only for a real translation set
+     * (two or more locales, self-referencing included); a lone self alternate is
+     * meaningless, so it is skipped.
+     *
+     * @return list<array{hreflang: string, href: string}>
+     */
+    private function alternates(SeoSubject $subject): array
+    {
+        if (count($subject->alternates) < 2) {
+            return [];
+        }
+
+        $alternates = [];
+        foreach ($subject->alternates as $locale => $href) {
+            $alternates[] = ['hreflang' => $locale, 'href' => $href];
+        }
+
+        return $alternates;
+    }
+
+    /**
+     * @param  array<string, string>  $tokens
+     */
+    private function resolveTitle(SeoSubject $subject, ?SeoMeta $override, SeoSettings $settings, array $tokens): string
+    {
+        $overrideTitle = $this->trimmed($override?->title);
+        if ($overrideTitle !== null) {
+            return $overrideTitle;
+        }
+
+        $template = $settings->default_title_template !== ''
+            ? $settings->default_title_template
+            : '%%title%%';
+
+        $rendered = $this->engine->render($template, $tokens);
+
+        // Strip a separator/space left dangling when an optional token (e.g.
+        // sitename) resolved to empty, so "Title -" becomes "Title".
+        $rendered = trim($rendered, " \t\n\r\0\x0B".$settings->title_separator);
+
+        return $rendered !== '' ? $rendered : $subject->title;
+    }
+
+    /**
+     * @param  array<string, string>  $tokens
+     */
+    private function resolveDescription(?SeoMeta $override, SeoSettings $settings, array $tokens): ?string
+    {
+        $overrideDescription = $this->trimmed($override?->description);
+        if ($overrideDescription !== null) {
+            return $overrideDescription;
+        }
+
+        $rendered = $this->engine->render($settings->default_description_template, $tokens);
+
+        return $rendered !== '' ? $rendered : null;
+    }
+
+    private function resolveCanonical(SeoSubject $subject, ?SeoMeta $override): ?string
+    {
+        $overrideCanonical = $this->trimmed($override?->canonical_url);
+        if ($overrideCanonical !== null) {
+            return $overrideCanonical;
+        }
+
+        return $subject->url !== '' ? $subject->url : null;
+    }
+
+    /**
+     * @param  array<string, string>  $names  passed by reference; twitter:* are name-based metas
+     */
+    private function twitter(array &$names, ?SeoMeta $override, SeoSettings $settings, string $title, ?string $description, ?SeoImage $image): void
+    {
+        $names['twitter:card'] = $this->trimmed($override?->twitter_card)
+            ?? ($image !== null ? 'summary_large_image' : 'summary');
+        $names['twitter:title'] = $this->trimmed($override?->twitter_title) ?? $title;
+
+        $twitterDescription = $this->trimmed($override?->twitter_description) ?? $description;
+        if ($twitterDescription !== null) {
+            $names['twitter:description'] = $twitterDescription;
+        }
+
+        $site = ltrim(trim($settings->twitter_site), '@');
+        if ($site !== '') {
+            $names['twitter:site'] = '@'.$site;
+        }
+
+        if ($image !== null) {
+            $names['twitter:image'] = $image->url;
+        }
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function openGraph(SeoSubject $subject, ?SeoMeta $override, SeoSettings $settings, string $title, ?string $description, ?string $canonical, ?SeoImage $image): array
+    {
+        $properties = [
+            'og:title' => $this->trimmed($override?->og_title) ?? $title,
+            'og:type' => $subject->type === SubjectType::Article ? 'article' : 'website',
+            'og:locale' => $subject->locale,
+        ];
+
+        $ogDescription = $this->trimmed($override?->og_description) ?? $description;
+        if ($ogDescription !== null) {
+            $properties['og:description'] = $ogDescription;
+        }
+
+        if ($canonical !== null) {
+            $properties['og:url'] = $canonical;
+        }
+
+        if ($settings->site_name !== '') {
+            $properties['og:site_name'] = $settings->site_name;
+        }
+
+        if ($image !== null) {
+            $properties['og:image'] = $image->url;
+            if ($image->width !== null) {
+                $properties['og:image:width'] = (string) $image->width;
+            }
+            if ($image->height !== null) {
+                $properties['og:image:height'] = (string) $image->height;
+            }
+            if ($image->alt !== null && $image->alt !== '') {
+                $properties['og:image:alt'] = $image->alt;
+            }
+        }
+
+        if ($subject->type === SubjectType::Article) {
+            if ($subject->publishedAt !== null) {
+                $properties['article:published_time'] = $subject->publishedAt->format('c');
+            }
+            $properties['article:modified_time'] = $subject->updatedAt->format('c');
+        }
+
+        return $properties;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function tokens(SeoSubject $subject, SeoSettings $settings): array
+    {
+        return [
+            'title' => $subject->title,
+            'sitename' => $settings->site_name,
+            'sep' => $settings->title_separator,
+            'excerpt' => $subject->excerpt ?? $this->summarise($subject->plainText),
+            'date' => $subject->publishedAt?->format('Y-m-d') ?? '',
+            'locale' => $subject->locale,
+        ];
+    }
+
+    /**
+     * Word-safe truncation of body text for a fallback description.
+     */
+    private function summarise(string $text): string
+    {
+        $text = trim(preg_replace('/\s+/u', ' ', $text) ?? $text);
+        if ($text === '' || mb_strlen($text) <= $this->descriptionLength) {
+            return $text;
+        }
+
+        $clipped = mb_substr($text, 0, $this->descriptionLength);
+        $lastSpace = mb_strrpos($clipped, ' ');
+        if ($lastSpace !== false && $lastSpace > 0) {
+            $clipped = mb_substr($clipped, 0, $lastSpace);
+        }
+
+        return rtrim($clipped).'…';
+    }
+
+    private function trimmed(?string $value): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        $value = trim($value);
+
+        return $value !== '' ? $value : null;
+    }
+}

@@ -1,0 +1,57 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Magna\Seo\Settings;
+
+use Magna\Settings\Settings;
+
+/**
+ * Site-wide SEO defaults. Per-entity overrides in magna_seo_meta always win;
+ * these are the fallback applied when a subject has no override.
+ *
+ * Settings::group() derives "seo" from the class name, so these persist under
+ * the "seo" settings group.
+ */
+class SeoSettings extends Settings
+{
+    /** Site name used by the %%sitename%% template token. Empty falls back to the CMS site name. */
+    public string $site_name = '';
+
+    /** Separator rendered for the %%sep%% token in titles. */
+    public string $title_separator = '-';
+
+    /** Default title template applied when a subject/type defines none. */
+    public string $default_title_template = '%%title%% %%sep%% %%sitename%%';
+
+    /** Default meta-description template. %%excerpt%% falls back to the subject's excerpt/body. */
+    public string $default_description_template = '%%excerpt%%';
+
+    /** Site identity for structured data: 'organization' or 'person'. */
+    public string $knowledge_graph_type = 'organization';
+
+    /** Organisation display name (used when knowledge_graph_type = organization). */
+    public string $organization_name = '';
+
+    /** Media path to the organisation logo for Organization schema. */
+    public string $organization_logo = '';
+
+    /** Person display name (used when knowledge_graph_type = person). */
+    public string $person_name = '';
+
+    /**
+     * Absolute URLs to the site's social profiles, emitted as schema sameAs.
+     *
+     * @var list<string>
+     */
+    public array $social_profiles = [];
+
+    /** The @handle for twitter:site (with or without the leading @). */
+    public string $twitter_site = '';
+
+    /** Media path to the default social share image when a subject has none. */
+    public string $default_og_image = '';
+
+    /** Emit noindex on non-production environments so staging never gets indexed. */
+    public bool $noindex_non_production = true;
+}

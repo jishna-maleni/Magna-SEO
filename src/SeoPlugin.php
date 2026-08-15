@@ -1,0 +1,116 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Magna\Seo;
+
+use Illuminate\Console\Command;
+use Magna\Contracts\DecoratesDeliveryResponse;
+use Magna\Contracts\RegistersCommands;
+use Magna\Plugins\Plugin;
+use Magna\Seo\Commands\SeoRobotsCommand;
+use Magna\Seo\Contracts\SeoSubjectSource;
+use Magna\Seo\Delivery\DeliverySeoDecorator;
+use Magna\Seo\Delivery\EntryPayloadMapper;
+use Magna\Seo\Meta\IndexabilityPolicy;
+use Magna\Seo\Meta\MetaResolver;
+use Magna\Seo\Registry\SeoSourceRegistry;
+use Magna\Seo\Schema\Nodes\ArticleNodeFactory;
+use Magna\Seo\Schema\Nodes\BreadcrumbNodeFactory;
+use Magna\Seo\Schema\Nodes\IdentityNodeFactory;
+use Magna\Seo\Schema\Nodes\ImageNodeFactory;
+use Magna\Seo\Schema\Nodes\WebPageNodeFactory;
+use Magna\Seo\Schema\Nodes\WebSiteNodeFactory;
+use Magna\Seo\Schema\SchemaGraphBuilder;
+use Magna\Settings\UrlSettings;
+
+/**
+ * Entry point for the Magna SEO plugin.
+ *
+ * SEO is capability-detected, never hard-wired: content plugins register a
+ * {@see SeoSubjectSource} into the {@see SeoSourceRegistry}
+ * from their own boot(), so SEO depends on no other plugin and no other plugin
+ * depends on SEO. The class stays a thin wiring shell — it owns bindings and
+ * delegates the delivery decoration to {@see DeliverySeoDecorator}, holding no
+ * domain logic itself.
+ */
+class SeoPlugin extends Plugin implements DecoratesDeliveryResponse, RegistersCommands
+{
+    public function boot(): void
+    {
+        // SEO owns its own public URLs (robots.txt, sitemaps), registered so they
+        // win over any renderer plugin's catch-all and work with no renderer.
+        $this->loadRoutesFrom('routes/web.php', 'web');
+    }
+
+    /** @return list<class-string<Command>> */
+    public function commands(): array
+    {
+        return [SeoRobotsCommand::class];
+    }
+
+    public function register(): void
+    {
+        $this->mergeConfigFrom('config/seo.php', 'seo');
+
+        // One process-wide registry so source registrations from other plugins
+        // accumulate for the lifetime of the request/worker.
+        $this->app->singleton(SeoSourceRegistry::class);
+
+        $this->app->bind(
+            IndexabilityPolicy::class,
+            fn ($app): IndexabilityPolicy => new IndexabilityPolicy($app->environment('production')),
+        );
+
+        $this->app->bind(MetaResolver::class, function ($app): MetaResolver {
+            $length = $app['config']->get('seo.description_length', 155);
+
+            return new MetaResolver(
+                $app->make(Meta\TemplateEngine::class),
+                $app->make(IndexabilityPolicy::class),
+                is_int($length) ? $length : 155,
+            );
+        });
+
+        $this->app->bind(EntryPayloadMapper::class, function ($app): EntryPayloadMapper {
+            $config = $app['config'];
+            $strings = static fn (mixed $value): array => array_values(
+                array_filter(is_array($value) ? $value : [], 'is_string'),
+            );
+            $locale = $config->get('app.locale', 'en');
+
+            return new EntryPayloadMapper(
+                $strings($config->get('seo.entry.title_fields')),
+                $strings($config->get('seo.entry.excerpt_fields')),
+                $strings($config->get('seo.entry.body_fields')),
+                $strings($config->get('seo.entry.image_fields')),
+                is_string($locale) && $locale !== '' ? $locale : 'en',
+            );
+        });
+
+        $this->app->scoped(SchemaGraphBuilder::class, fn ($app): SchemaGraphBuilder => new SchemaGraphBuilder(
+            [
+                new WebSiteNodeFactory,
+                new IdentityNodeFactory,
+                new WebPageNodeFactory,
+                new ArticleNodeFactory,
+                new BreadcrumbNodeFactory,
+                new ImageNodeFactory,
+            ],
+            (string) UrlSettings::get()->frontend_url,
+        ));
+
+        // Scoped, not singleton: site settings are memoised for one request and
+        // refreshed on the next, so a page of N entries costs one settings read
+        // and long-lived workers (Octane) never serve stale settings.
+        $this->app->scoped(DeliverySeoDecorator::class);
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    public function decorateDeliveryEntry(string $contentType, string $entryId, array &$payload): void
+    {
+        $this->app->make(DeliverySeoDecorator::class)->decorate($contentType, $entryId, $payload);
+    }
+}

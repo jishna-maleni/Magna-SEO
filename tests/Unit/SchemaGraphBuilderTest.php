@@ -1,0 +1,183 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Magna\Seo\Tests\Unit;
+
+use DateTimeImmutable;
+use Magna\Seo\Enums\SubjectType;
+use Magna\Seo\Head\HeadPayload;
+use Magna\Seo\Schema\Nodes\ArticleNodeFactory;
+use Magna\Seo\Schema\Nodes\BreadcrumbNodeFactory;
+use Magna\Seo\Schema\Nodes\IdentityNodeFactory;
+use Magna\Seo\Schema\Nodes\ImageNodeFactory;
+use Magna\Seo\Schema\Nodes\WebPageNodeFactory;
+use Magna\Seo\Schema\Nodes\WebSiteNodeFactory;
+use Magna\Seo\Schema\SchemaGraphBuilder;
+use Magna\Seo\Settings\SeoSettings;
+use Magna\Seo\Subjects\SeoAuthor;
+use Magna\Seo\Subjects\SeoCrumb;
+use Magna\Seo\Subjects\SeoImage;
+use Magna\Seo\Subjects\SeoSubject;
+use PHPUnit\Framework\TestCase;
+
+final class SchemaGraphBuilderTest extends TestCase
+{
+    private function builder(string $baseUrl = 'https://site.test'): SchemaGraphBuilder
+    {
+        return new SchemaGraphBuilder([
+            new WebSiteNodeFactory,
+            new IdentityNodeFactory,
+            new WebPageNodeFactory,
+            new ArticleNodeFactory,
+            new BreadcrumbNodeFactory,
+            new ImageNodeFactory,
+        ], $baseUrl);
+    }
+
+    /**
+     * @param  list<SeoImage>  $images
+     * @param  list<SeoCrumb>  $breadcrumbs
+     */
+    private function subject(
+        SubjectType $type = SubjectType::Page,
+        array $images = [],
+        ?SeoAuthor $author = null,
+        array $breadcrumbs = [],
+    ): SeoSubject {
+        return new SeoSubject(
+            key: 'k',
+            type: $type,
+            url: 'https://site.test/p',
+            title: 'Content Title',
+            locale: 'en',
+            indexable: true,
+            updatedAt: new DateTimeImmutable('2026-08-14T00:00:00+00:00'),
+            publishedAt: new DateTimeImmutable('2026-08-01T00:00:00+00:00'),
+            images: $images,
+            breadcrumbs: $breadcrumbs,
+            author: $author,
+        );
+    }
+
+    private function head(?string $canonical = 'https://site.test/p', ?string $description = 'Desc'): HeadPayload
+    {
+        $names = ['robots' => 'index, follow'];
+        if ($description !== null) {
+            $names['description'] = $description;
+        }
+        $links = $canonical !== null ? ['canonical' => $canonical] : [];
+
+        return new HeadPayload(title: 'SEO Title', metaNames: $names, links: $links);
+    }
+
+    private function orgSettings(): SeoSettings
+    {
+        $settings = new SeoSettings;
+        $settings->site_name = 'Acme';
+        $settings->knowledge_graph_type = 'organization';
+        $settings->organization_name = 'Acme Inc';
+        $settings->social_profiles = ['https://x.com/acme'];
+
+        return $settings;
+    }
+
+    /**
+     * @param  array{'@context': string, '@graph': list<array<string, mixed>>}|null  $graph
+     * @return array<string, mixed>|null
+     */
+    private function node(?array $graph, string $type): ?array
+    {
+        foreach ($graph['@graph'] ?? [] as $node) {
+            if (($node['@type'] ?? null) === $type) {
+                return $node;
+            }
+        }
+
+        return null;
+    }
+
+    public function test_a_page_graph_links_website_identity_image_and_page(): void
+    {
+        $image = new SeoImage('https://cdn.test/a.jpg', width: 1200, height: 630, alt: 'Alt');
+        $graph = $this->builder()->build($this->subject(images: [$image]), $this->head(), $this->orgSettings());
+
+        $this->assertNotNull($graph);
+        $this->assertSame('https://schema.org', $graph['@context']);
+
+        $website = $this->node($graph, 'WebSite');
+        $identity = $this->node($graph, 'Organization');
+        $page = $this->node($graph, 'WebPage');
+        $imageNode = $this->node($graph, 'ImageObject');
+
+        $this->assertNotNull($website);
+        $this->assertNotNull($identity);
+        $this->assertNotNull($page);
+        $this->assertNotNull($imageNode);
+
+        $this->assertSame('https://site.test/#website', $website['@id']);
+        $this->assertSame(['@id' => 'https://site.test/#identity'], $website['publisher']);
+        $this->assertSame(['https://x.com/acme'], $identity['sameAs']);
+
+        $this->assertSame('https://site.test/p#webpage', $page['@id']);
+        $this->assertSame('https://site.test/p', $page['url']);
+        $this->assertSame('Content Title', $page['name']);
+        $this->assertSame('Desc', $page['description']);
+        $this->assertSame(['@id' => 'https://site.test/#website'], $page['isPartOf']);
+
+        // WebPage points at the very ImageObject the graph carries.
+        $this->assertSame($imageNode['@id'], $page['primaryImageOfPage']['@id']);
+        $this->assertSame('https://site.test/p#primaryimage', $imageNode['@id']);
+        $this->assertSame(1200, $imageNode['width']);
+        $this->assertSame('Alt', $imageNode['caption']);
+
+        $this->assertNull($this->node($graph, 'Article'));
+        $this->assertNull($this->node($graph, 'BreadcrumbList'));
+    }
+
+    public function test_an_article_graph_adds_article_and_breadcrumbs(): void
+    {
+        $graph = $this->builder()->build(
+            $this->subject(
+                type: SubjectType::Article,
+                author: new SeoAuthor('Jane', url: 'https://site.test/author/jane'),
+                breadcrumbs: [new SeoCrumb('Home', 'https://site.test/'), new SeoCrumb('Post')],
+            ),
+            $this->head(),
+            $this->orgSettings(),
+        );
+
+        $article = $this->node($graph, 'Article');
+        $crumbs = $this->node($graph, 'BreadcrumbList');
+
+        $this->assertNotNull($article);
+        $this->assertSame('Content Title', $article['headline']);
+        $this->assertSame(['@id' => 'https://site.test/p#webpage'], $article['mainEntityOfPage']);
+        $this->assertSame(['@id' => 'https://site.test/#identity'], $article['publisher']);
+        $this->assertSame('Jane', $article['author']['name']);
+        $this->assertSame('2026-08-01T00:00:00+00:00', $article['datePublished']);
+
+        $this->assertNotNull($crumbs);
+        $this->assertCount(2, $crumbs['itemListElement']);
+        $this->assertSame(1, $crumbs['itemListElement'][0]['position']);
+        $this->assertSame('https://site.test/', $crumbs['itemListElement'][0]['item']);
+        $this->assertArrayNotHasKey('item', $crumbs['itemListElement'][1]);
+    }
+
+    public function test_minimal_subject_without_base_identity_or_canonical(): void
+    {
+        $graph = $this->builder(baseUrl: '')->build($this->subject(), $this->head(canonical: null, description: null), new SeoSettings);
+
+        $this->assertNotNull($graph);
+        $this->assertNull($this->node($graph, 'WebSite'));
+        $this->assertNull($this->node($graph, 'Organization'));
+
+        $page = $this->node($graph, 'WebPage');
+        $this->assertNotNull($page);
+        $this->assertArrayNotHasKey('@id', $page);
+        $this->assertArrayNotHasKey('url', $page);
+        $this->assertArrayNotHasKey('isPartOf', $page);
+        $this->assertArrayNotHasKey('description', $page);
+        $this->assertSame('Content Title', $page['name']);
+    }
+}
