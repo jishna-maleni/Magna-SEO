@@ -19,6 +19,7 @@ use Magna\Seo\Analysis\Checks\ReadingEaseCheck;
 use Magna\Seo\Analysis\Checks\TitleLengthCheck;
 use Magna\Seo\Analysis\ContentAnalyser;
 use Magna\Seo\Analysis\ReadingEase;
+use Magna\Seo\Commands\SeoAnalyseCommand;
 use Magna\Seo\Commands\SeoRobotsCommand;
 use Magna\Seo\Commands\SeoScanCommand;
 use Magna\Seo\Contracts\SeoSubjectSource;
@@ -30,6 +31,7 @@ use Magna\Seo\Meta\MetaResolver;
 use Magna\Seo\Registry\SeoSourceRegistry;
 use Magna\Seo\Scan\Checks\DuplicateDescriptionCheck;
 use Magna\Seo\Scan\Checks\DuplicateTitleCheck;
+use Magna\Seo\Scan\Checks\HreflangReciprocityCheck;
 use Magna\Seo\Scan\Checks\MissingDescriptionCheck;
 use Magna\Seo\Scan\Checks\MissingTitleCheck;
 use Magna\Seo\Scan\Checks\ThinContentCheck;
@@ -65,7 +67,7 @@ class SeoPlugin extends Plugin implements DecoratesDeliveryResponse, RegistersCo
     /** @return list<class-string<Command>> */
     public function commands(): array
     {
-        return [SeoRobotsCommand::class, SeoScanCommand::class];
+        return [SeoRobotsCommand::class, SeoScanCommand::class, SeoAnalyseCommand::class];
     }
 
     public function register(): void
@@ -151,6 +153,7 @@ class SeoPlugin extends Plugin implements DecoratesDeliveryResponse, RegistersCo
                     new ThinContentCheck(is_int($thin) ? $thin : 100),
                     new DuplicateTitleCheck,
                     new DuplicateDescriptionCheck,
+                    new HreflangReciprocityCheck,
                 ],
             );
         });
