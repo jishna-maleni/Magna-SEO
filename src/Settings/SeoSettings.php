@@ -49,7 +49,7 @@ class SeoSettings extends Settings
     /** The @handle for twitter:site (with or without the leading @). */
     public string $twitter_site = '';
 
-    /** Media path to the default social share image when a subject has none. */
+    /** Media id (ULID) of the default social share image, used when a subject has none. */
     public string $default_og_image = '';
 
     /** Emit noindex on non-production environments so staging never gets indexed. */

@@ -50,4 +50,18 @@ return [
         'cache_ttl' => 3600,
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Site scan
+    |--------------------------------------------------------------------------
+    |
+    | The static scan flags pages whose body falls below this word count as thin.
+    | Tune it for content that is legitimately terse (e.g. reference docs).
+    |
+    */
+
+    'scan' => [
+        'thin_content_words' => 100,
+    ],
+
 ];

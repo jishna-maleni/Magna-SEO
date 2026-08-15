@@ -9,12 +9,20 @@ use Magna\Contracts\DecoratesDeliveryResponse;
 use Magna\Contracts\RegistersCommands;
 use Magna\Plugins\Plugin;
 use Magna\Seo\Commands\SeoRobotsCommand;
+use Magna\Seo\Commands\SeoScanCommand;
 use Magna\Seo\Contracts\SeoSubjectSource;
 use Magna\Seo\Delivery\DeliverySeoDecorator;
 use Magna\Seo\Delivery\EntryPayloadMapper;
+use Magna\Seo\Media\SocialImageResolver;
 use Magna\Seo\Meta\IndexabilityPolicy;
 use Magna\Seo\Meta\MetaResolver;
 use Magna\Seo\Registry\SeoSourceRegistry;
+use Magna\Seo\Scan\Checks\DuplicateDescriptionCheck;
+use Magna\Seo\Scan\Checks\DuplicateTitleCheck;
+use Magna\Seo\Scan\Checks\MissingDescriptionCheck;
+use Magna\Seo\Scan\Checks\MissingTitleCheck;
+use Magna\Seo\Scan\Checks\ThinContentCheck;
+use Magna\Seo\Scan\SiteScanner;
 use Magna\Seo\Schema\Nodes\ArticleNodeFactory;
 use Magna\Seo\Schema\Nodes\BreadcrumbNodeFactory;
 use Magna\Seo\Schema\Nodes\IdentityNodeFactory;
@@ -46,7 +54,7 @@ class SeoPlugin extends Plugin implements DecoratesDeliveryResponse, RegistersCo
     /** @return list<class-string<Command>> */
     public function commands(): array
     {
-        return [SeoRobotsCommand::class];
+        return [SeoRobotsCommand::class, SeoScanCommand::class];
     }
 
     public function register(): void
@@ -100,10 +108,29 @@ class SeoPlugin extends Plugin implements DecoratesDeliveryResponse, RegistersCo
             (string) UrlSettings::get()->frontend_url,
         ));
 
+        // Scoped so the site-default social image is resolved at most once per
+        // request, keeping the delivery list path query-free.
+        $this->app->scoped(SocialImageResolver::class);
+
         // Scoped, not singleton: site settings are memoised for one request and
         // refreshed on the next, so a page of N entries costs one settings read
         // and long-lived workers (Octane) never serve stale settings.
         $this->app->scoped(DeliverySeoDecorator::class);
+
+        $this->app->bind(SiteScanner::class, function ($app): SiteScanner {
+            $thin = $app['config']->get('seo.scan.thin_content_words', 100);
+
+            return new SiteScanner(
+                $app->make(SeoSourceRegistry::class),
+                [
+                    new MissingTitleCheck,
+                    new MissingDescriptionCheck,
+                    new ThinContentCheck(is_int($thin) ? $thin : 100),
+                    new DuplicateTitleCheck,
+                    new DuplicateDescriptionCheck,
+                ],
+            );
+        });
     }
 
     /**

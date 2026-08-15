@@ -55,4 +55,31 @@ final readonly class SeoSubject
     {
         return $this->images[0] ?? null;
     }
+
+    /**
+     * A copy with its image set replaced — used to fold in a resolved override or
+     * site-default social image without the source having to know about either.
+     *
+     * @param  list<SeoImage>  $images
+     */
+    public function withImages(array $images): self
+    {
+        return new self(
+            key: $this->key,
+            type: $this->type,
+            url: $this->url,
+            title: $this->title,
+            locale: $this->locale,
+            indexable: $this->indexable,
+            updatedAt: $this->updatedAt,
+            plainText: $this->plainText,
+            excerpt: $this->excerpt,
+            publishedAt: $this->publishedAt,
+            alternates: $this->alternates,
+            images: $images,
+            breadcrumbs: $this->breadcrumbs,
+            author: $this->author,
+            raw: $this->raw,
+        );
+    }
 }

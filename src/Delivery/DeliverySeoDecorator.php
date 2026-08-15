@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Magna\Seo\Delivery;
 
 use Magna\Seo\Head\HeadHtmlRenderer;
+use Magna\Seo\Media\SocialImageResolver;
 use Magna\Seo\Meta\MetaResolver;
 use Magna\Seo\Schema\SchemaGraphBuilder;
 use Magna\Seo\Settings\SeoSettings;
@@ -25,6 +26,7 @@ final class DeliverySeoDecorator
         private readonly EntryPayloadMapper $mapper,
         private readonly MetaResolver $resolver,
         private readonly SchemaGraphBuilder $schema,
+        private readonly SocialImageResolver $socialImages,
         private readonly HeadHtmlRenderer $renderer,
     ) {}
 
@@ -39,6 +41,7 @@ final class DeliverySeoDecorator
         }
 
         $settings = $this->settings();
+        $subject = $this->socialImages->augment($subject, null, $settings);
         $head = $this->resolver->resolve($subject, null, $settings);
 
         $graph = $this->schema->build($subject, $head, $settings);

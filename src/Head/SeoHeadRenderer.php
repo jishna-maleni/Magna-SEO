@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Magna\Seo\Head;
 
+use Magna\Seo\Media\SocialImageResolver;
 use Magna\Seo\Meta\MetaResolver;
 use Magna\Seo\Models\SeoMeta;
 use Magna\Seo\Schema\SchemaGraphBuilder;
@@ -24,6 +25,7 @@ final class SeoHeadRenderer
     public function __construct(
         private readonly MetaResolver $resolver,
         private readonly SchemaGraphBuilder $schema,
+        private readonly SocialImageResolver $socialImages,
         private readonly HeadHtmlRenderer $renderer,
     ) {}
 
@@ -34,6 +36,7 @@ final class SeoHeadRenderer
     {
         $settings = SeoSettings::get();
 
+        $subject = $this->socialImages->augment($subject, $override, $settings);
         $head = $this->resolver->resolve($subject, $override, $settings);
 
         $graph = $this->schema->build($subject, $head, $settings);
