@@ -8,6 +8,17 @@ use Illuminate\Console\Command;
 use Magna\Contracts\DecoratesDeliveryResponse;
 use Magna\Contracts\RegistersCommands;
 use Magna\Plugins\Plugin;
+use Magna\Seo\Analysis\Checks\ContentLengthCheck;
+use Magna\Seo\Analysis\Checks\DescriptionLengthCheck;
+use Magna\Seo\Analysis\Checks\KeywordDensityCheck;
+use Magna\Seo\Analysis\Checks\KeywordInDescriptionCheck;
+use Magna\Seo\Analysis\Checks\KeywordInFirstParagraphCheck;
+use Magna\Seo\Analysis\Checks\KeywordInSlugCheck;
+use Magna\Seo\Analysis\Checks\KeywordInTitleCheck;
+use Magna\Seo\Analysis\Checks\ReadingEaseCheck;
+use Magna\Seo\Analysis\Checks\TitleLengthCheck;
+use Magna\Seo\Analysis\ContentAnalyser;
+use Magna\Seo\Analysis\ReadingEase;
 use Magna\Seo\Commands\SeoRobotsCommand;
 use Magna\Seo\Commands\SeoScanCommand;
 use Magna\Seo\Contracts\SeoSubjectSource;
@@ -116,6 +127,18 @@ class SeoPlugin extends Plugin implements DecoratesDeliveryResponse, RegistersCo
         // refreshed on the next, so a page of N entries costs one settings read
         // and long-lived workers (Octane) never serve stale settings.
         $this->app->scoped(DeliverySeoDecorator::class);
+
+        $this->app->bind(ContentAnalyser::class, fn (): ContentAnalyser => new ContentAnalyser([
+            new KeywordInTitleCheck,
+            new KeywordInDescriptionCheck,
+            new KeywordInSlugCheck,
+            new KeywordInFirstParagraphCheck,
+            new KeywordDensityCheck,
+            new ContentLengthCheck,
+            new TitleLengthCheck,
+            new DescriptionLengthCheck,
+            new ReadingEaseCheck(new ReadingEase),
+        ]));
 
         $this->app->bind(SiteScanner::class, function ($app): SiteScanner {
             $thin = $app['config']->get('seo.scan.thin_content_words', 100);
