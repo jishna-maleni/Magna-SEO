@@ -64,4 +64,18 @@ return [
         'thin_content_words' => 100,
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | IndexNow
+    |--------------------------------------------------------------------------
+    |
+    | The endpoint URLs are submitted to for instant indexing. A single, fixed,
+    | trusted host — submissions only ever POST the site's own URLs to it.
+    |
+    */
+
+    'indexnow' => [
+        'endpoint' => 'https://api.indexnow.org/indexnow',
+    ],
+
 ];

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\Route;
+use Magna\Seo\Http\Controllers\IndexNowKeyController;
 use Magna\Seo\Http\Controllers\RobotsController;
 use Magna\Seo\Http\Controllers\SitemapController;
 
@@ -15,3 +16,9 @@ Route::get('/sitemap.xml', [SitemapController::class, 'index'])->name('seo.sitem
 Route::get('/sitemap-{source}.xml', [SitemapController::class, 'child'])
     ->where('source', '[a-z0-9-]+')
     ->name('seo.sitemap.child');
+
+// IndexNow key verification file. The hex constraint cannot match robots.txt or
+// the sitemap routes above.
+Route::get('/{key}.txt', IndexNowKeyController::class)
+    ->where('key', '[0-9a-f]{8,128}')
+    ->name('seo.indexnow.key');

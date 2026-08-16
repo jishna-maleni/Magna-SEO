@@ -54,4 +54,7 @@ class SeoSettings extends Settings
 
     /** Emit noindex on non-production environments so staging never gets indexed. */
     public bool $noindex_non_production = true;
+
+    /** IndexNow key, hosted at /{key}.txt and echoed in submissions. Empty = not yet generated. */
+    public string $indexnow_key = '';
 }

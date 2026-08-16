@@ -20,6 +20,7 @@ use Magna\Seo\Analysis\Checks\TitleLengthCheck;
 use Magna\Seo\Analysis\ContentAnalyser;
 use Magna\Seo\Analysis\ReadingEase;
 use Magna\Seo\Commands\SeoAnalyseCommand;
+use Magna\Seo\Commands\SeoIndexNowCommand;
 use Magna\Seo\Commands\SeoRobotsCommand;
 use Magna\Seo\Commands\SeoScanCommand;
 use Magna\Seo\Contracts\SeoSubjectSource;
@@ -67,7 +68,12 @@ class SeoPlugin extends Plugin implements DecoratesDeliveryResponse, RegistersCo
     /** @return list<class-string<Command>> */
     public function commands(): array
     {
-        return [SeoRobotsCommand::class, SeoScanCommand::class, SeoAnalyseCommand::class];
+        return [
+            SeoRobotsCommand::class,
+            SeoScanCommand::class,
+            SeoAnalyseCommand::class,
+            SeoIndexNowCommand::class,
+        ];
     }
 
     public function register(): void
