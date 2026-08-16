@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Magna\Seo\Support;
 
+use Illuminate\Database\Eloquent\Model;
 use Magna\Seo\Models\SeoMeta;
 
 /**
@@ -19,6 +20,11 @@ final class SeoMetaRepository
             ->where('seoable_type', $type)
             ->where('seoable_id', $id)
             ->first();
+    }
+
+    public function forModel(Model $model): ?SeoMeta
+    {
+        return $this->for($model->getMorphClass(), (string) $model->getKey());
     }
 
     /**
