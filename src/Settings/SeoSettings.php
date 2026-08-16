@@ -57,4 +57,16 @@ class SeoSettings extends Settings
 
     /** IndexNow key, hosted at /{key}.txt and echoed in submissions. Empty = not yet generated. */
     public string $indexnow_key = '';
+
+    /** Google Search Console site-verification token (google-site-verification meta). */
+    public string $google_site_verification = '';
+
+    /** Bing Webmaster site-verification token (msvalidate.01 meta). */
+    public string $bing_site_verification = '';
+
+    /** Pinterest site-verification token (p:domain_verify meta). */
+    public string $pinterest_site_verification = '';
+
+    /** Yandex site-verification token (yandex-verification meta). */
+    public string $yandex_site_verification = '';
 }

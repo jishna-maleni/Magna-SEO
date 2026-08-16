@@ -10,6 +10,7 @@ use Magna\Seo\Models\SeoMeta;
 use Magna\Seo\Settings\SeoSettings;
 use Magna\Seo\Subjects\SeoImage;
 use Magna\Seo\Subjects\SeoSubject;
+use Magna\Seo\Support\HreflangSet;
 
 /**
  * The one place meta is decided. Given a subject, its optional per-entity
@@ -42,6 +43,10 @@ final class MetaResolver
             $names['description'] = $description;
         }
 
+        foreach ($this->verificationTags($settings) as $name => $content) {
+            $names[$name] = $content;
+        }
+
         $properties = $this->openGraph($subject, $override, $settings, $title, $description, $canonical, $image);
         $this->twitter($names, $override, $settings, $title, $description, $image);
 
@@ -55,29 +60,34 @@ final class MetaResolver
             metaNames: $names,
             metaProperties: $properties,
             links: $links,
-            alternates: $this->alternates($subject),
+            alternates: HreflangSet::forSubject($subject),
         );
     }
 
     /**
-     * hreflang alternates for a subject. Emitted only for a real translation set
-     * (two or more locales, self-referencing included); a lone self alternate is
-     * meaningless, so it is skipped.
+     * Site-wide search-engine ownership-verification meta tags, emitted on every
+     * page when a token is configured.
      *
-     * @return list<array{hreflang: string, href: string}>
+     * @return array<string, string>
      */
-    private function alternates(SeoSubject $subject): array
+    private function verificationTags(SeoSettings $settings): array
     {
-        if (count($subject->alternates) < 2) {
-            return [];
+        $tags = [];
+
+        if ($settings->google_site_verification !== '') {
+            $tags['google-site-verification'] = $settings->google_site_verification;
+        }
+        if ($settings->bing_site_verification !== '') {
+            $tags['msvalidate.01'] = $settings->bing_site_verification;
+        }
+        if ($settings->pinterest_site_verification !== '') {
+            $tags['p:domain_verify'] = $settings->pinterest_site_verification;
+        }
+        if ($settings->yandex_site_verification !== '') {
+            $tags['yandex-verification'] = $settings->yandex_site_verification;
         }
 
-        $alternates = [];
-        foreach ($subject->alternates as $locale => $href) {
-            $alternates[] = ['hreflang' => $locale, 'href' => $href];
-        }
-
-        return $alternates;
+        return $tags;
     }
 
     /**

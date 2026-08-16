@@ -130,8 +130,24 @@ final class MetaResolverTest extends TestCase
 
         $head = $this->resolve($multi);
 
-        $this->assertCount(2, $head->alternates);
+        // en, fr, and an x-default pointing at the first (default) alternate.
+        $this->assertCount(3, $head->alternates);
         $this->assertSame(['hreflang' => 'en', 'href' => 'https://example.test/1'], $head->alternates[0]);
+        $this->assertSame(['hreflang' => 'x-default', 'href' => 'https://example.test/1'], $head->alternates[2]);
+    }
+
+    public function test_search_engine_verification_tags_emit_when_configured(): void
+    {
+        $settings = new SeoSettings;
+        $settings->google_site_verification = 'google-token';
+        $settings->bing_site_verification = 'bing-token';
+
+        $names = $this->resolve($this->subject(), $settings)->metaNames;
+
+        $this->assertSame('google-token', $names['google-site-verification']);
+        $this->assertSame('bing-token', $names['msvalidate.01']);
+        $this->assertArrayNotHasKey('p:domain_verify', $names);
+        $this->assertArrayNotHasKey('yandex-verification', $this->resolve($this->subject())->metaNames);
     }
 
     public function test_twitter_site_is_normalised_with_a_single_at(): void

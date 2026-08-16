@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Magna\Seo\Registry\SeoSourceRegistry;
 use Magna\Seo\Subjects\SeoSubject;
+use Magna\Seo\Support\HreflangSet;
 use Throwable;
 
 /**
@@ -100,9 +101,9 @@ final class SitemapGenerator
         $out .= '    <loc>'.$this->escape($subject->url)."</loc>\n";
         $out .= '    <lastmod>'.$this->escape($subject->updatedAt->format('c'))."</lastmod>\n";
 
-        foreach ($subject->alternates as $hreflang => $href) {
-            $out .= '    <xhtml:link rel="alternate" hreflang="'.$this->escape($hreflang)
-                .'" href="'.$this->escape($href).'"/>'."\n";
+        foreach (HreflangSet::forSubject($subject) as $alternate) {
+            $out .= '    <xhtml:link rel="alternate" hreflang="'.$this->escape($alternate['hreflang'])
+                .'" href="'.$this->escape($alternate['href']).'"/>'."\n";
         }
 
         foreach ($subject->images as $image) {
