@@ -11,8 +11,8 @@
     },
     "entry": "Magna\\Seo\\SeoPlugin",
     "provides": {
-        "apiRoutes": false,
-        "adminNavigation": false
+        "apiRoutes": true,
+        "adminNavigation": true
     },
     "permissions": [
         "seo.meta.edit",
