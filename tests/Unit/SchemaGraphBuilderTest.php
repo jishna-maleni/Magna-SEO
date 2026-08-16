@@ -9,6 +9,8 @@ use Magna\Seo\Enums\SubjectType;
 use Magna\Seo\Head\HeadPayload;
 use Magna\Seo\Schema\Nodes\ArticleNodeFactory;
 use Magna\Seo\Schema\Nodes\BreadcrumbNodeFactory;
+use Magna\Seo\Schema\Nodes\FaqNodeFactory;
+use Magna\Seo\Schema\Nodes\HowToNodeFactory;
 use Magna\Seo\Schema\Nodes\IdentityNodeFactory;
 use Magna\Seo\Schema\Nodes\ImageNodeFactory;
 use Magna\Seo\Schema\Nodes\WebPageNodeFactory;
@@ -32,6 +34,8 @@ final class SchemaGraphBuilderTest extends TestCase
             new ArticleNodeFactory,
             new BreadcrumbNodeFactory,
             new ImageNodeFactory,
+            new FaqNodeFactory,
+            new HowToNodeFactory,
         ], $baseUrl);
     }
 
@@ -162,6 +166,45 @@ final class SchemaGraphBuilderTest extends TestCase
         $this->assertSame(1, $crumbs['itemListElement'][0]['position']);
         $this->assertSame('https://site.test/', $crumbs['itemListElement'][0]['item']);
         $this->assertArrayNotHasKey('item', $crumbs['itemListElement'][1]);
+    }
+
+    public function test_faq_and_howto_nodes_are_built_from_raw(): void
+    {
+        $subject = new SeoSubject(
+            key: 'k',
+            type: SubjectType::Page,
+            url: 'https://site.test/p',
+            title: 'Guide',
+            locale: 'en',
+            indexable: true,
+            updatedAt: new DateTimeImmutable('2026-08-15T00:00:00+00:00'),
+            raw: [
+                'faq' => [
+                    ['question' => 'What is it?', 'answer' => 'A thing.'],
+                    ['question' => '', 'answer' => 'skipped — no question'],
+                ],
+                'howto' => [
+                    ['text' => 'Do the first thing.'],
+                    ['name' => 'Second', 'text' => 'Do the second thing.'],
+                ],
+            ],
+        );
+
+        $graph = $this->builder()->build($subject, $this->head(), new SeoSettings);
+
+        $faq = $this->node($graph, 'FAQPage');
+        $this->assertNotNull($faq);
+        $this->assertCount(1, $faq['mainEntity']); // the empty-question entry is skipped
+        $this->assertSame('What is it?', $faq['mainEntity'][0]['name']);
+        $this->assertSame('A thing.', $faq['mainEntity'][0]['acceptedAnswer']['text']);
+        $this->assertSame('https://site.test/p#faq', $faq['@id']);
+
+        $howto = $this->node($graph, 'HowTo');
+        $this->assertNotNull($howto);
+        $this->assertSame('Guide', $howto['name']);
+        $this->assertCount(2, $howto['step']);
+        $this->assertSame('Do the first thing.', $howto['step'][0]['text']);
+        $this->assertSame('Second', $howto['step'][1]['name']);
     }
 
     public function test_minimal_subject_without_base_identity_or_canonical(): void

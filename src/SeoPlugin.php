@@ -43,6 +43,8 @@ use Magna\Seo\Scan\Checks\ThinContentCheck;
 use Magna\Seo\Scan\SiteScanner;
 use Magna\Seo\Schema\Nodes\ArticleNodeFactory;
 use Magna\Seo\Schema\Nodes\BreadcrumbNodeFactory;
+use Magna\Seo\Schema\Nodes\FaqNodeFactory;
+use Magna\Seo\Schema\Nodes\HowToNodeFactory;
 use Magna\Seo\Schema\Nodes\IdentityNodeFactory;
 use Magna\Seo\Schema\Nodes\ImageNodeFactory;
 use Magna\Seo\Schema\Nodes\WebPageNodeFactory;
@@ -137,6 +139,8 @@ class SeoPlugin extends Plugin implements DecoratesDeliveryResponse, RegistersCo
                 new ArticleNodeFactory,
                 new BreadcrumbNodeFactory,
                 new ImageNodeFactory,
+                new FaqNodeFactory,
+                new HowToNodeFactory,
             ],
             (string) UrlSettings::get()->frontend_url,
         ));
