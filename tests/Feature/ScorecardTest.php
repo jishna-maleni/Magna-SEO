@@ -1,0 +1,88 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Magna\Seo\Tests\Feature;
+
+use DateTimeImmutable;
+use Magna\Docs\Models\DocPage;
+use Magna\Seo\Enums\SubjectType;
+use Magna\Seo\Registry\SeoSourceRegistry;
+use Magna\Seo\Scorecard\Scorecard;
+use Magna\Seo\Settings\SeoSettings;
+use Magna\Seo\Subjects\SeoSubject;
+use Magna\Seo\Tests\Support\FakeSeoSubjectSource;
+use Magna\Testing\PluginTestCase;
+
+final class ScorecardTest extends PluginTestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->enablePlugin('magna/seo');
+        $this->enablePlugin('magna/docs');
+    }
+
+    private function passed(Scorecard $card, string $id): bool
+    {
+        foreach ($card->run()->results as $result) {
+            if ($result->id === $id) {
+                return $result->passed;
+            }
+        }
+
+        $this->fail("No scorecard result for [{$id}].");
+    }
+
+    private function subject(string $url): SeoSubject
+    {
+        return new SeoSubject(
+            key: 'k:'.$url,
+            type: SubjectType::Page,
+            url: $url,
+            title: 'T',
+            locale: 'en',
+            indexable: true,
+            updatedAt: new DateTimeImmutable('2026-08-15T00:00:00+00:00'),
+        );
+    }
+
+    public function test_a_healthy_site_passes(): void
+    {
+        DocPage::create([
+            'title' => 'Guide',
+            'slug' => 'guide',
+            'content' => 'Body.',
+            'status' => 'published',
+            'is_published' => true,
+            'published_at' => now(),
+        ]);
+
+        $this->assertTrue($this->app->make(Scorecard::class)->run()->passed);
+    }
+
+    public function test_duplicate_canonicals_fail_the_scorecard(): void
+    {
+        $this->app->make(SeoSourceRegistry::class)->register(new FakeSeoSubjectSource('dupes', [
+            'a' => $this->subject('https://example.test/same'),
+            'b' => $this->subject('https://example.test/same'),
+        ]));
+
+        $card = $this->app->make(Scorecard::class);
+
+        $this->assertFalse($this->passed($card, 'canonical-unique'));
+        $this->assertFalse($card->run()->passed);
+    }
+
+    public function test_non_production_must_be_noindex(): void
+    {
+        $card = $this->app->make(Scorecard::class);
+        $this->assertTrue($this->passed($card, 'nonprod-noindex')); // default: noindex on
+
+        $settings = SeoSettings::get();
+        $settings->noindex_non_production = false;
+        $settings->save();
+
+        $this->assertFalse($this->passed($card, 'nonprod-noindex'));
+    }
+}

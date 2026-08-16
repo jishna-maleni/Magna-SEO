@@ -24,6 +24,7 @@ use Magna\Seo\Commands\SeoAnalyseCommand;
 use Magna\Seo\Commands\SeoIndexNowCommand;
 use Magna\Seo\Commands\SeoRobotsCommand;
 use Magna\Seo\Commands\SeoScanCommand;
+use Magna\Seo\Commands\SeoScorecardCommand;
 use Magna\Seo\Contracts\SeoSubjectSource;
 use Magna\Seo\Delivery\DeliverySeoDecorator;
 use Magna\Seo\Delivery\EntryPayloadMapper;
@@ -47,6 +48,7 @@ use Magna\Seo\Schema\Nodes\ImageNodeFactory;
 use Magna\Seo\Schema\Nodes\WebPageNodeFactory;
 use Magna\Seo\Schema\Nodes\WebSiteNodeFactory;
 use Magna\Seo\Schema\SchemaGraphBuilder;
+use Magna\Seo\Scorecard\Scorecard;
 use Magna\Settings\UrlSettings;
 
 /**
@@ -84,6 +86,7 @@ class SeoPlugin extends Plugin implements DecoratesDeliveryResponse, RegistersCo
             SeoScanCommand::class,
             SeoAnalyseCommand::class,
             SeoIndexNowCommand::class,
+            SeoScorecardCommand::class,
         ];
     }
 
@@ -158,6 +161,13 @@ class SeoPlugin extends Plugin implements DecoratesDeliveryResponse, RegistersCo
             new DescriptionLengthCheck,
             new ReadingEaseCheck(new ReadingEase),
         ]));
+
+        $this->app->bind(Scorecard::class, fn ($app): Scorecard => new Scorecard(
+            $app->make(SeoSourceRegistry::class),
+            $app->make(MetaResolver::class),
+            $app->make(SchemaGraphBuilder::class),
+            $app->environment('production'),
+        ));
 
         $this->app->bind(SiteScanner::class, function ($app): SiteScanner {
             $thin = $app['config']->get('seo.scan.thin_content_words', 100);
