@@ -27,6 +27,7 @@ use Magna\Seo\Commands\SeoScanCommand;
 use Magna\Seo\Contracts\SeoSubjectSource;
 use Magna\Seo\Delivery\DeliverySeoDecorator;
 use Magna\Seo\Delivery\EntryPayloadMapper;
+use Magna\Seo\Filament\Pages\SeoHealthPage;
 use Magna\Seo\Filament\Pages\SeoSettingsPage;
 use Magna\Seo\Media\SocialImageResolver;
 use Magna\Seo\Meta\IndexabilityPolicy;
@@ -72,7 +73,7 @@ class SeoPlugin extends Plugin implements DecoratesDeliveryResponse, RegistersCo
     /** @return list<class-string> */
     public function settingsPages(): array
     {
-        return [SeoSettingsPage::class];
+        return [SeoSettingsPage::class, SeoHealthPage::class];
     }
 
     /** @return list<class-string<Command>> */
