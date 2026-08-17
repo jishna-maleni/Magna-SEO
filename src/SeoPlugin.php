@@ -22,6 +22,7 @@ use Magna\Seo\Analysis\Checks\TitleLengthCheck;
 use Magna\Seo\Analysis\ContentAnalyser;
 use Magna\Seo\Analysis\ReadingEase;
 use Magna\Seo\Commands\SeoAnalyseCommand;
+use Magna\Seo\Commands\SeoImportCommand;
 use Magna\Seo\Commands\SeoIndexNowCommand;
 use Magna\Seo\Commands\SeoRobotsCommand;
 use Magna\Seo\Commands\SeoScanCommand;
@@ -101,6 +102,7 @@ class SeoPlugin extends Plugin implements DecoratesDeliveryResponse, ExtendsEntr
             SeoAnalyseCommand::class,
             SeoIndexNowCommand::class,
             SeoScorecardCommand::class,
+            SeoImportCommand::class,
         ];
     }
 
