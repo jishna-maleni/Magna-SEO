@@ -6,6 +6,7 @@ namespace Magna\Seo;
 
 use Illuminate\Console\Command;
 use Magna\Contracts\DecoratesDeliveryResponse;
+use Magna\Contracts\ExtendsEntryForm;
 use Magna\Contracts\RegistersCommands;
 use Magna\Contracts\RegistersSettingsPages;
 use Magna\Plugins\Plugin;
@@ -28,6 +29,7 @@ use Magna\Seo\Commands\SeoScorecardCommand;
 use Magna\Seo\Contracts\SeoSubjectSource;
 use Magna\Seo\Delivery\DeliverySeoDecorator;
 use Magna\Seo\Delivery\EntryPayloadMapper;
+use Magna\Seo\Filament\EntrySeoFields;
 use Magna\Seo\Filament\Pages\SeoHealthPage;
 use Magna\Seo\Filament\Pages\SeoSettingsPage;
 use Magna\Seo\Media\SocialImageResolver;
@@ -63,8 +65,18 @@ use Magna\Settings\UrlSettings;
  * delegates the delivery decoration to {@see DeliverySeoDecorator}, holding no
  * domain logic itself.
  */
-class SeoPlugin extends Plugin implements DecoratesDeliveryResponse, RegistersCommands, RegistersSettingsPages
+class SeoPlugin extends Plugin implements DecoratesDeliveryResponse, ExtendsEntryForm, RegistersCommands, RegistersSettingsPages
 {
+    /**
+     * Append the per-entity SEO panel to every content type's entry form.
+     *
+     * @return array<int, mixed>
+     */
+    public function entryFormExtensions(string $contentType): array
+    {
+        return EntrySeoFields::make();
+    }
+
     public function boot(): void
     {
         $this->loadViewsFrom('resources/views', 'seo');

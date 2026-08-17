@@ -1,0 +1,70 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Magna\Seo\Filament;
+
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
+use Illuminate\Database\Eloquent\Model;
+use Magna\Seo\Support\EntrySeoState;
+
+/**
+ * The SEO section appended to every entry content type's admin form via
+ * ExtendsEntryForm. The fields carry the per-entity override; they are
+ * dehydrated(false) so they never enter the entry's own payload, and they
+ * hydrate from / persist to magna_seo_meta through the tested {@see EntrySeoState}
+ * on the anchor field's lifecycle hooks (afterStateHydrated / saveRelationshipsUsing).
+ *
+ * The mapping is unit-tested via EntrySeoState; the form render and save round-trip
+ * are verified in-panel.
+ */
+final class EntrySeoFields
+{
+    /**
+     * @return list<mixed>
+     */
+    public static function make(): array
+    {
+        return [
+            Section::make('SEO')
+                ->collapsed()
+                ->columns(2)
+                ->schema([
+                    TextInput::make('seo_title')
+                        ->label('SEO title')
+                        ->maxLength(255)
+                        ->columnSpanFull()
+                        ->dehydrated(false)
+                        ->afterStateHydrated(function (Set $set, ?Model $record): void {
+                            if ($record === null) {
+                                return;
+                            }
+                            foreach (app(EntrySeoState::class)->load($record) as $key => $value) {
+                                $set($key, $value);
+                            }
+                        })
+                        ->saveRelationshipsUsing(function (Model $record, Get $get): void {
+                            $state = [];
+                            foreach (EntrySeoState::FIELDS as $field) {
+                                $state[$field] = $get($field);
+                            }
+                            app(EntrySeoState::class)->save($record, $state);
+                        }),
+
+                    Textarea::make('seo_description')->label('Meta description')->rows(2)->dehydrated(false)->columnSpanFull(),
+                    TextInput::make('seo_canonical_url')->label('Canonical URL')->dehydrated(false)->columnSpanFull(),
+                    Toggle::make('seo_robots_index')->label('Indexable')->default(true)->dehydrated(false),
+                    Toggle::make('seo_robots_follow')->label('Follow links')->default(true)->dehydrated(false),
+                    TextInput::make('seo_og_title')->label('Social title')->maxLength(255)->dehydrated(false),
+                    TextInput::make('seo_twitter_card')->label('Twitter card type')->dehydrated(false),
+                    Textarea::make('seo_og_description')->label('Social description')->rows(2)->dehydrated(false)->columnSpanFull(),
+                    TextInput::make('seo_focus_keyword')->label('Focus keyword')->dehydrated(false)->columnSpanFull(),
+                ]),
+        ];
+    }
+}
