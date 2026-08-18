@@ -30,16 +30,20 @@ final class RedirectCsv
         $skipped = 0;
         $errors = [];
 
+        $columns = $this->columns($rows[0] ?? []);
+
         foreach ($rows as $index => $row) {
             if ($index === 0 && $this->looksLikeHeader($row)) {
                 continue;
             }
 
             $line = $index + 1;
-            $source = trim($row[0] ?? '');
-            $target = trim($row[1] ?? '');
-            $status = (int) ($row[2] ?? 301);
-            $matchType = trim($row[3] ?? '') !== '' ? trim($row[3]) : MatchType::Exact->value;
+            $source = trim($row[$columns['source']] ?? '');
+            $target = trim($row[$columns['target']] ?? '');
+            $status = (int) ($row[$columns['status']] ?? 301);
+            $matchType = $this->cell($row, $columns['match_type']) !== ''
+                ? $this->cell($row, $columns['match_type'])
+                : MatchType::Exact->value;
 
             if ($source === '') {
                 $errors[] = "Line {$line}: source is empty.";
@@ -83,9 +87,11 @@ final class RedirectCsv
                 'match_type' => $matchType,
                 'target' => $status === 410 ? null : $target,
                 'status_code' => $status,
-                'preserve_query' => $this->flag($row[4] ?? '1', true),
-                'is_active' => $this->flag($row[5] ?? '1', true),
-                'notes' => trim($row[6] ?? '') !== '' ? mb_substr(trim($row[6]), 0, 500) : null,
+                'preserve_query' => $this->flag($this->cell($row, $columns['preserve_query']), true),
+                'is_active' => $this->flag($this->cell($row, $columns['is_active']), true),
+                'notes' => $this->cell($row, $columns['notes']) !== ''
+                    ? mb_substr($this->cell($row, $columns['notes']), 0, 500)
+                    : null,
             ];
 
             if ($existing instanceof SeoRedirect) {
@@ -127,14 +133,71 @@ final class RedirectCsv
     }
 
     /**
-     * A leading cell reading "source" marks a header row; anything else is data,
-     * so a file exported elsewhere without headers still imports.
+     * A leading cell naming a known source column marks a header row; anything
+     * else is data, so a file exported without headers still imports.
      *
      * @param  array<int, string>  $row
      */
     private function looksLikeHeader(array $row): bool
     {
-        return strtolower(trim($row[0] ?? '')) === 'source';
+        return in_array(strtolower(trim($row[0] ?? '')), ['source', 'origin', 'sources', 'url', 'old url'], true);
+    }
+
+    /**
+     * Which column holds which field.
+     *
+     * Yoast Premium and Rank Math both export redirects as CSV, and neither uses
+     * this plugin's column order — Yoast leads with "origin", Rank Math with
+     * "sources". Recognising their headers means a migration is a file drop
+     * rather than a spreadsheet exercise; anything unrecognised falls back to
+     * this plugin's own layout.
+     *
+     * @param  array<int, string>  $header
+     * @return array{source: int, target: int, status: int, match_type: int|null, preserve_query: int|null, is_active: int|null, notes: int|null}
+     */
+    private function columns(array $header): array
+    {
+        $names = array_map(static fn (string $cell): string => strtolower(trim($cell)), $header);
+
+        $find = static function (array $candidates) use ($names): ?int {
+            foreach ($candidates as $candidate) {
+                $position = array_search($candidate, $names, true);
+
+                if ($position !== false) {
+                    return (int) $position;
+                }
+            }
+
+            return null;
+        };
+
+        $ours = $names !== [] && in_array('source', $names, true);
+
+        return [
+            'source' => $find(['source', 'origin', 'sources', 'old url', 'url']) ?? 0,
+            'target' => $find(['target', 'url_to', 'destination', 'new url']) ?? 1,
+            // Ordered most-specific first: Rank Math has both "header_code" (the
+            // status) and "status" (active/inactive), so a plain "status" lookup
+            // would read the wrong column.
+            'status' => $find(['header_code', 'status_code', 'code', 'type', 'status']) ?? 2,
+            // The remaining columns are this plugin's own. A foreign export has no
+            // equivalent, so those rows take the defaults rather than reading
+            // whatever happens to sit in that position.
+            'match_type' => $ours || $names === [] ? 3 : null,
+            'preserve_query' => $ours || $names === [] ? 4 : null,
+            'is_active' => $ours || $names === [] ? 5 : null,
+            'notes' => $ours || $names === [] ? 6 : null,
+        ];
+    }
+
+    /**
+     * One cell, or '' when the column is absent from this file's layout.
+     *
+     * @param  array<int, string>  $row
+     */
+    private function cell(array $row, ?int $index): string
+    {
+        return $index === null ? '' : trim($row[$index] ?? '');
     }
 
     private function flag(string $value, bool $default): bool

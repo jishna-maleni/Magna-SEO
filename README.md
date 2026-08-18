@@ -81,11 +81,29 @@ example (`plugins-dev/magna-cms/docs/src/Seo/DocsSubjectSource.php`).
   `/robots.txt` (staging is disallowed by default).
 - **hreflang** — emitted on the rendered head, the delivery payload and the
   sitemap, from the subject's alternates.
-- **Site scan** — a no-HTTP scan for missing/duplicate titles and descriptions,
-  thin content and hreflang reciprocity.
-- **Content analysis** — a deterministic 0–100 score against a focus keyword
-  (keyword placement, density, content/title/description length, Flesch reading
-  ease), each check with an actionable message.
+- **Redirects and 404s** — exact, query-specific and regex rules with 301/302/
+  307/308/410, chains collapsed and loops broken, CSV import/export (including
+  Yoast and Rank Math exports), and a bounded 404 log with one-click "redirect
+  this".
+- **Site scan** — a no-HTTP scan covering missing and duplicate titles and
+  descriptions, thin content, hreflang reciprocity, orphan pages, canonical
+  conflicts, missing image alt text, redirect chains and loops, sitemap URLs that
+  redirect, structured-data validity, and a static `robots.txt` shadowing the
+  generated one. Runs on demand, on the queue, or on a schedule.
+- **Content analysis** — a deterministic 0–100 score against a focus keyword:
+  keyword placement (title, description, slug, first paragraph, headings),
+  density, content/title/description length, heading structure, internal and
+  outbound links, alt-text coverage, paragraph and sentence length, passive voice,
+  transition words and Flesch reading ease — each with an actionable message.
+- **Editor panel** — per-page overrides on every content type's form, a SERP
+  preview that truncates by pixel width the way Google does, and Search Console
+  performance for that exact URL.
+- **Search engines** — IndexNow submission (automatic on publish when enabled,
+  batched rather than one request per save), Google Search Console reporting,
+  Bing Webmaster submission, and verification meta tags for Google, Bing,
+  Pinterest and Yandex.
+- **Scorecard** — the ten "SEO-friendly by construction" invariants, runnable in
+  CI (`seo:scorecard` exits non-zero on any failure).
 
 ## Delivery payload
 
@@ -112,28 +130,88 @@ fields, or inject `head_html` directly.
 ## Commands
 
 ```bash
-php artisan seo:scan            # run the static site scan
-php artisan seo:scan --strict   # non-zero exit if any issue is found (CI gate)
+php artisan seo:scan                 # run the static site scan
+php artisan seo:scan --strict        # non-zero exit if any issue is found (CI gate)
+php artisan seo:scan --queue         # run it on the queue instead of inline
+php artisan seo:scorecard            # the ten by-construction invariants (CI gate)
 php artisan seo:analyse docs getting-started --keyword="focus keyword"
-php artisan seo:robots          # move a static public/robots.txt aside (or --restore)
+php artisan seo:robots               # move a static public/robots.txt aside (or --restore)
+php artisan seo:indexnow             # submit every indexable URL to IndexNow
+php artisan seo:bing                 # submit to Bing Webmaster Tools
+php artisan seo:redirects export redirects.csv
+php artisan seo:redirects import redirects.csv
+php artisan seo:import export.xml --type=post          # dry run
+php artisan seo:import export.xml --type=post --apply  # write the overrides
 ```
 
 ## Configuration
 
-`config/seo.php` — the per-content-type field mapping used to derive meta from a
-delivery payload (`entry.title_fields`, `excerpt_fields`, `body_fields`,
-`image_fields`), the meta description length, the sitemap cache TTL, and the
-scan's thin-content word threshold. Site-wide defaults (site name, title
-separator, templates, knowledge-graph identity, default OG image) live in the
-`SeoSettings` group.
+`config/seo.php` holds what is a property of the *install*: the per-content-type
+field mapping used to derive meta from a delivery payload (`entry.title_fields`,
+`excerpt_fields`, `body_fields`, `image_fields`), the **entry URL patterns**, the
+meta description length, sitemap cache TTL and page size, the scan's thin-content
+threshold and schedule, the redirect hop ceiling, and the 404 log's sample rate
+and row cap.
+
+Entry URL patterns deserve a note. Core owns no entry-to-URL map — the frontend
+that renders an entry does — so you declare it:
+
+```php
+'url_patterns' => [
+    'post' => '/blog/{slug}',
+    'news' => '/{year}/{month}/{slug}',
+    '*'    => '/{type}/{slug}',
+],
+```
+
+A content type with no pattern has no public URL, which SEO reads as "not
+publicly renderable": no canonical, no sitemap entry, `noindex`. Removing `*`
+makes the mapping strictly opt-in.
+
+Site-wide *editorial* defaults — site name, title separator, templates,
+knowledge-graph identity, default social image, verification tokens, and the
+Search Console and Bing credentials — live in the `SeoSettings` group and are
+edited in the admin. Credentials are encrypted at rest.
+
+## Documentation
+
+- [Integrating a content plugin](docs/integration.md)
+- [Template tokens](docs/tokens.md)
+- [Structured data](docs/schema.md)
+- [Headless usage (Next / Nuxt / Astro)](docs/headless.md)
 
 ## Security posture
 
 Every input is treated as untrusted. `<head>` and sitemap output is escaped in
 its correct context; JSON-LD is encoded so a `</script>` in any value cannot
-break out. Canonical/og:url rejects a dangerous scheme and falls back to the safe
-URL. The morph keys on `magna_seo_meta` are not mass-assignable. A content source
-that throws never aborts a sitemap or scan — it is logged and skipped.
+break out. Canonical, `og:url` and redirect targets reject dangerous schemes and
+fall back to a safe URL. Entry URL tokens are encoded before substitution, so a
+hostile slug cannot escape its path segment. The morph keys on `magna_seo_meta`
+are not mass-assignable. Outbound integrations post only to fixed, constant hosts,
+and the one site-supplied value reaches Google URL-encoded inside Google's own
+path — there is no user-controlled destination. Credentials are stored with
+`#[Secret]` (encrypted at rest) and never appear in a request body. The 404 log is
+bounded by a sample rate and a row cap, because anyone can request unlimited
+distinct URLs. A content source that throws never aborts a sitemap or scan — it is
+logged and skipped.
+
+These are assertions, not intentions: see `tests/Feature/SecurityTest.php`.
+
+## Known limitations
+
+- **Single site.** Settings, sitemaps and the redirect table are per-install.
+  A multi-site setup needs one install per site.
+- **Entry URLs are configured, not discovered.** Core has no route map for
+  entries, so `url_patterns` must be kept in step with the frontend that serves
+  them. Getting it wrong produces canonicals that 404, which the scan will flag
+  but cannot fix.
+- **English-only readability.** Reading ease, passive voice and transition words
+  are English heuristics. They report, and score, only what English prose looks
+  like; other locales get the structural checks but not these.
+- **Search Console needs an offline refresh token.** There is no in-app OAuth
+  flow; you generate the token once and paste it in.
+- **The importer matches by slug.** A WordPress post is paired with a Magna entry
+  by slug, which is a guess — run it as a dry run first, which is the default.
 
 ## Development
 
@@ -149,9 +227,11 @@ Plugin migrations apply via `php artisan migrate --path=plugins-dev/magna-cms/se
 
 ## Status
 
-Headless core is complete and hardened: meta, structured data, social, sitemaps,
-robots, hreflang, static scan and content analysis, all tested. Admin UI
-(SEO Health dashboard, editor panels), search-engine integrations (IndexNow,
-Search Console), on-site redirects and importers from other SEO plugins are
-planned and depend on a rendering plugin, external credentials, or admin-panel
-work.
+Feature-complete against the plan. Meta, structured data, social images,
+sitemaps, robots, hreflang, redirects and 404s, the static scan, content
+analysis, the editor panel, the search-engine integrations, the importers and the
+ten-invariant scorecard are all implemented and tested.
+
+Two areas are deliberately out of scope for 1.0: AI-assisted suggestions, and an
+HTTP crawler (everything here is computed from the database, so the scan and the
+scorecard run in CI with no network).

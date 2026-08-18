@@ -28,6 +28,14 @@ final class SeoMetaMapper
             return $this->fromRankMath($postmeta);
         }
 
+        if ($this->hasPrefix($postmeta, '_aioseo_')) {
+            return $this->fromAioseo($postmeta);
+        }
+
+        if ($this->hasPrefix($postmeta, '_seopress_')) {
+            return $this->fromSeoPress($postmeta);
+        }
+
         return null;
     }
 
@@ -89,6 +97,79 @@ final class SeoMetaMapper
             $out['robots_index'] = false;
         }
         if (str_contains($robots, 'nofollow')) {
+            $out['robots_follow'] = false;
+        }
+
+        return $out;
+    }
+
+    /**
+     * All in One SEO. Its postmeta keys are the legacy flat ones; newer versions
+     * keep most data in a custom table that a WXR export does not carry, so what
+     * is here is what an export can actually give us.
+     *
+     * @param  array<string, string>  $m
+     * @return array<string, mixed>
+     */
+    private function fromAioseo(array $m): array
+    {
+        $out = [];
+        $this->put($out, 'title', $m['_aioseo_title'] ?? null);
+        $this->put($out, 'description', $m['_aioseo_description'] ?? null);
+        $this->put($out, 'canonical_url', $m['_aioseo_canonical_url'] ?? null);
+        $this->put($out, 'og_title', $m['_aioseo_og_title'] ?? null);
+        $this->put($out, 'og_description', $m['_aioseo_og_description'] ?? null);
+        $this->put($out, 'twitter_title', $m['_aioseo_twitter_title'] ?? null);
+        $this->put($out, 'twitter_description', $m['_aioseo_twitter_description'] ?? null);
+
+        $keyword = trim($m['_aioseo_keywords'] ?? '');
+        if ($keyword !== '') {
+            $keywords = array_values(array_filter(array_map('trim', explode(',', $keyword))));
+            if ($keywords !== []) {
+                $out['focus_keywords'] = $keywords;
+            }
+        }
+
+        if (($m['_aioseo_robots_noindex'] ?? '') === '1') {
+            $out['robots_index'] = false;
+        }
+        if (($m['_aioseo_robots_nofollow'] ?? '') === '1') {
+            $out['robots_follow'] = false;
+        }
+
+        return $out;
+    }
+
+    /**
+     * SEOPress.
+     *
+     * @param  array<string, string>  $m
+     * @return array<string, mixed>
+     */
+    private function fromSeoPress(array $m): array
+    {
+        $out = [];
+        $this->put($out, 'title', $m['_seopress_titles_title'] ?? null);
+        $this->put($out, 'description', $m['_seopress_titles_desc'] ?? null);
+        $this->put($out, 'canonical_url', $m['_seopress_robots_canonical'] ?? null);
+        $this->put($out, 'og_title', $m['_seopress_social_fb_title'] ?? null);
+        $this->put($out, 'og_description', $m['_seopress_social_fb_desc'] ?? null);
+        $this->put($out, 'twitter_title', $m['_seopress_social_twitter_title'] ?? null);
+        $this->put($out, 'twitter_description', $m['_seopress_social_twitter_desc'] ?? null);
+
+        $keyword = trim($m['_seopress_analysis_target_kw'] ?? '');
+        if ($keyword !== '') {
+            $keywords = array_values(array_filter(array_map('trim', explode(',', $keyword))));
+            if ($keywords !== []) {
+                $out['focus_keywords'] = $keywords;
+            }
+        }
+
+        // SEOPress stores each robots directive as its own "yes"/"" flag.
+        if (($m['_seopress_robots_index'] ?? '') === 'yes') {
+            $out['robots_index'] = false;
+        }
+        if (($m['_seopress_robots_follow'] ?? '') === 'yes') {
             $out['robots_follow'] = false;
         }
 

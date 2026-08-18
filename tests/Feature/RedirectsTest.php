@@ -235,6 +235,24 @@ final class RedirectsTest extends PluginTestCase
         $this->assertNull(SeoRedirect::query()->where('source_path', '/dead')->firstOrFail()->target);
     }
 
+    public function test_a_yoast_or_rank_math_redirect_export_imports_as_is(): void
+    {
+        $yoast = (new RedirectCsv)->import([
+            ['origin', 'target', 'type', 'format'],
+            ['/yoast-old', '/yoast-new', '301', 'plain'],
+        ]);
+
+        $rankMath = (new RedirectCsv)->import([
+            ['sources', 'url_to', 'header_code', 'status'],
+            ['/rm-old', '/rm-new', '302', 'active'],
+        ]);
+
+        $this->assertSame(1, $yoast['imported']);
+        $this->assertSame(1, $rankMath['imported']);
+        $this->assertSame('/yoast-new', SeoRedirect::query()->where('source_path', '/yoast-old')->firstOrFail()->target);
+        $this->assertSame(302, SeoRedirect::query()->where('source_path', '/rm-old')->firstOrFail()->status_code);
+    }
+
     public function test_csv_export_round_trips_through_import(): void
     {
         $this->rule('/a', '/b');
