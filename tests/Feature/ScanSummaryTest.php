@@ -16,6 +16,10 @@ final class ScanSummaryTest extends PluginTestCase
         parent::setUp();
         $this->enablePlugin('magna/seo');
         $this->enablePlugin('magna/docs');
+
+        // The repo ships a static public/robots.txt; point the shadowing check at a
+        // path that does not exist so these fixtures test content, not the tree.
+        config()->set('seo.robots.static_path', __DIR__.'/no-robots.txt');
     }
 
     private function publish(string $slug, string $title): void

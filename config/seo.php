@@ -91,6 +91,29 @@ return [
 
     'scan' => [
         'thin_content_words' => 100,
+
+        /*
+        | Cron expression for the automatic scan, or null to only scan on demand.
+        | The scheduled run goes through the queue, so it never blocks the
+        | scheduler; it needs a worker to be running.
+        */
+        'schedule' => '0 3 * * 0',
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | robots.txt
+    |--------------------------------------------------------------------------
+    |
+    | A static file here is served by the web server before PHP runs and shadows
+    | the dynamic /robots.txt route entirely, so the scan checks it. Override the
+    | path if your document root is not public/, or set it to null to skip the
+    | check on an install that manages robots.txt outside the application.
+    |
+    */
+
+    'robots' => [
+        'static_path' => null,
     ],
 
     /*

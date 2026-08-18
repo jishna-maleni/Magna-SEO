@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Magna\Seo\Commands;
 
 use Illuminate\Console\Command;
+use Magna\Seo\Jobs\RunSiteScanJob;
 use Magna\Seo\Scan\SiteScanner;
 
 /**
@@ -13,12 +14,22 @@ use Magna\Seo\Scan\SiteScanner;
  */
 final class SeoScanCommand extends Command
 {
-    protected $signature = 'seo:scan {--strict : Exit with a non-zero status when any issue is found}';
+    protected $signature = 'seo:scan
+        {--strict : Exit with a non-zero status when any issue is found}
+        {--queue : Dispatch the scan to the queue instead of running it inline}';
 
     protected $description = 'Run the static SEO site scan over all registered content sources.';
 
     public function handle(SiteScanner $scanner): int
     {
+        if ($this->option('queue')) {
+            RunSiteScanJob::dispatch();
+
+            $this->info('Site scan queued.');
+
+            return self::SUCCESS;
+        }
+
         $scan = $scanner->scan();
 
         $this->info("Scanned {$scan->url_count} URLs; found {$scan->issue_count} issues (scan #{$scan->id}).");

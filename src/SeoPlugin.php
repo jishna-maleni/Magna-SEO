@@ -6,6 +6,7 @@ namespace Magna\Seo;
 
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
+use Illuminate\Support\Facades\Schedule;
 use Magna\Content\Events\EntryCreated;
 use Magna\Content\Events\EntryDeleted;
 use Magna\Content\Events\EntryPublished;
@@ -53,6 +54,7 @@ use Magna\Seo\Filament\Pages\SeoSettingsPage;
 use Magna\Seo\Filament\Resources\SeoNotFoundResource;
 use Magna\Seo\Filament\Resources\SeoRedirectResource;
 use Magna\Seo\Http\Middleware\HandleSeoRedirects;
+use Magna\Seo\Jobs\RunSiteScanJob;
 use Magna\Seo\Listeners\PurgeSitemapCache;
 use Magna\Seo\Media\SocialImageResolver;
 use Magna\Seo\Meta\IndexabilityPolicy;
@@ -61,11 +63,18 @@ use Magna\Seo\Models\SeoMeta;
 use Magna\Seo\Redirects\NotFoundLogger;
 use Magna\Seo\Redirects\RedirectStore;
 use Magna\Seo\Registry\SeoSourceRegistry;
+use Magna\Seo\Scan\Checks\CanonicalConflictCheck;
 use Magna\Seo\Scan\Checks\DuplicateDescriptionCheck;
 use Magna\Seo\Scan\Checks\DuplicateTitleCheck;
 use Magna\Seo\Scan\Checks\HreflangReciprocityCheck;
 use Magna\Seo\Scan\Checks\MissingDescriptionCheck;
+use Magna\Seo\Scan\Checks\MissingImageAltCheck;
 use Magna\Seo\Scan\Checks\MissingTitleCheck;
+use Magna\Seo\Scan\Checks\OrphanPageCheck;
+use Magna\Seo\Scan\Checks\RedirectChainCheck;
+use Magna\Seo\Scan\Checks\RobotsSitemapConflictCheck;
+use Magna\Seo\Scan\Checks\SchemaValidationCheck;
+use Magna\Seo\Scan\Checks\SitemapRedirectCheck;
 use Magna\Seo\Scan\Checks\ThinContentCheck;
 use Magna\Seo\Scan\SiteScanner;
 use Magna\Seo\Schema\Nodes\ArticleNodeFactory;
@@ -127,12 +136,32 @@ class SeoPlugin extends Plugin implements DecoratesDeliveryResponse, ExtendsEntr
             $this->app->make(HttpKernel::class)->pushMiddleware(HandleSeoRedirects::class);
         }
 
+        $this->scheduleScan();
+
         $purge = function (): void {
             $this->app->make(SitemapGenerator::class)->purge();
         };
 
         SeoMeta::saved($purge);
         SeoMeta::deleted($purge);
+    }
+
+    /**
+     * Register the recurring site scan, if the install wants one. It is queued
+     * rather than run inline so a large site cannot stall the scheduler, and it
+     * is skipped entirely when no cron expression is configured.
+     */
+    private function scheduleScan(): void
+    {
+        $expression = $this->app->make('config')->get('seo.scan.schedule');
+
+        if (! is_string($expression) || trim($expression) === '') {
+            return;
+        }
+
+        $this->app->booted(static function () use ($expression): void {
+            Schedule::job(new RunSiteScanJob)->cron($expression)->name('seo:scan')->withoutOverlapping();
+        });
     }
 
     /** @return list<class-string> */
@@ -311,6 +340,7 @@ class SeoPlugin extends Plugin implements DecoratesDeliveryResponse, ExtendsEntr
 
         $this->app->bind(SiteScanner::class, function ($app): SiteScanner {
             $thin = $app['config']->get('seo.scan.thin_content_words', 100);
+            $robotsPath = $app['config']->get('seo.robots.static_path');
 
             return new SiteScanner(
                 $app->make(SeoSourceRegistry::class),
@@ -321,6 +351,19 @@ class SeoPlugin extends Plugin implements DecoratesDeliveryResponse, ExtendsEntr
                     new DuplicateTitleCheck,
                     new DuplicateDescriptionCheck,
                     new HreflangReciprocityCheck,
+                    new CanonicalConflictCheck,
+                    new OrphanPageCheck,
+                    new MissingImageAltCheck,
+                    new RedirectChainCheck,
+                    new SitemapRedirectCheck,
+                    new RobotsSitemapConflictCheck(
+                        $app->environment('production'),
+                        is_string($robotsPath) ? $robotsPath : null,
+                    ),
+                    new SchemaValidationCheck(
+                        $app->make(MetaResolver::class),
+                        $app->make(SchemaGraphBuilder::class),
+                    ),
                 ],
             );
         });

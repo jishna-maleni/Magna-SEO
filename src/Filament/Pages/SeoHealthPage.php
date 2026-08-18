@@ -9,6 +9,7 @@ use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Illuminate\Support\Collection;
+use Magna\Seo\Filament\Resources\SeoRedirectResource;
 use Magna\Seo\Models\SeoScan;
 use Magna\Seo\Models\SeoScanIssue;
 use Magna\Seo\Scan\ScanSummary;
@@ -59,6 +60,36 @@ class SeoHealthPage extends Page
             'byCheck' => $summary->countsByCheck($scan),
             'issues' => $summary->recentIssues($scan, 50),
         ];
+    }
+
+    /**
+     * Where to go to fix one finding.
+     *
+     * Checks that own an admin screen (redirects, robots) link straight to it.
+     * Everything else links to the affected page itself: SEO has no map from a
+     * content subject back to the admin form that edits it — that would have to
+     * come from the source plugin — so opening the page is the honest, always
+     * correct destination rather than a guessed admin URL that may 404.
+     *
+     * @return array{url: string, label: string, external: bool}|null
+     */
+    public function fixLink(SeoScanIssue $issue): ?array
+    {
+        if (str_starts_with($issue->check, 'redirect-') || $issue->check === 'sitemap-redirect') {
+            return ['url' => SeoRedirectResource::getUrl('index'), 'label' => 'Redirects', 'external' => false];
+        }
+
+        if ($issue->check === 'robots-sitemap-conflict') {
+            return ['url' => url('robots.txt'), 'label' => 'robots.txt', 'external' => true];
+        }
+
+        $url = $issue->url;
+
+        if (! is_string($url) || $url === '' || ! str_starts_with($url, 'http')) {
+            return null;
+        }
+
+        return ['url' => $url, 'label' => 'Open page', 'external' => true];
     }
 
     public function runScan(): void

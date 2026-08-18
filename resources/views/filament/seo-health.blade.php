@@ -36,6 +36,7 @@
                             <th class="px-4 py-2">Check</th>
                             <th class="px-4 py-2">Severity</th>
                             <th class="px-4 py-2">Detail</th>
+                            <th class="px-4 py-2">Fix</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
@@ -48,6 +49,19 @@
                                     {{ $issue->message }}
                                     @if ($issue->url)
                                         <div class="text-xs text-gray-400">{{ $issue->url }}</div>
+                                    @endif
+                                </td>
+                                <td class="px-4 py-2 whitespace-nowrap">
+                                    @php($fix = $this->fixLink($issue))
+
+                                    @if ($fix)
+                                        <a href="{{ $fix['url'] }}"
+                                           @if ($fix['external']) target="_blank" rel="noopener noreferrer" @endif
+                                           class="text-primary-600 hover:underline dark:text-primary-400">
+                                            {{ $fix['label'] }}
+                                        </a>
+                                    @else
+                                        <span class="text-xs text-gray-400">—</span>
                                     @endif
                                 </td>
                             </tr>
