@@ -14,6 +14,7 @@ use Magna\Seo\Models\SeoScan;
 use Magna\Seo\Models\SeoScanIssue;
 use Magna\Seo\Scan\ScanSummary;
 use Magna\Seo\Scan\SiteScanner;
+use Throwable;
 use UnitEnum;
 
 /**
@@ -76,7 +77,12 @@ class SeoHealthPage extends Page
     public function fixLink(SeoScanIssue $issue): ?array
     {
         if (str_starts_with($issue->check, 'redirect-') || $issue->check === 'sitemap-redirect') {
-            return ['url' => SeoRedirectResource::getUrl('index'), 'label' => 'Redirects', 'external' => false];
+            try {
+                return ['url' => SeoRedirectResource::getUrl('index'), 'label' => 'Redirects', 'external' => false];
+            } catch (Throwable) {
+                // The resource is not registered in this panel; fall through to
+                // the page link rather than failing the whole dashboard.
+            }
         }
 
         if ($issue->check === 'robots-sitemap-conflict') {

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Magna\Seo\Tests\Feature;
 
 use Magna\Docs\Models\DocPage;
+use Magna\Seo\Filament\Pages\SeoHealthPage;
+use Magna\Seo\Models\SeoScanIssue;
 use Magna\Seo\Scan\ScanSummary;
 use Magna\Seo\Scan\SiteScanner;
 use Magna\Testing\PluginTestCase;
@@ -52,5 +54,28 @@ final class ScanSummaryTest extends PluginTestCase
     public function test_latest_is_null_before_any_scan(): void
     {
         $this->assertNull($this->app->make(ScanSummary::class)->latest());
+    }
+
+    /**
+     * The health page's per-issue "fix" link. The page itself cannot be rendered
+     * here (the harness does not boot the Filament panel), but this is the part
+     * of it that makes a decision, so it is covered directly.
+     */
+    public function test_each_finding_links_to_where_it_is_fixed(): void
+    {
+        $page = new SeoHealthPage;
+
+        // Outside a booted panel the redirect screen has no URL, and the link
+        // degrades instead of failing the dashboard.
+        $this->assertNull($page->fixLink(new SeoScanIssue(['check' => 'redirect-chain', 'url' => '/a'])));
+
+        $robotsIssue = new SeoScanIssue(['check' => 'robots-sitemap-conflict', 'url' => '/robots.txt']);
+        $this->assertSame('robots.txt', $page->fixLink($robotsIssue)['label']);
+
+        $pageIssue = new SeoScanIssue(['check' => 'missing-title', 'url' => 'https://site.test/p']);
+        $this->assertSame('https://site.test/p', $page->fixLink($pageIssue)['url']);
+
+        // A finding with no URL of its own offers no link rather than a broken one.
+        $this->assertNull($page->fixLink(new SeoScanIssue(['check' => 'missing-title', 'url' => null])));
     }
 }
