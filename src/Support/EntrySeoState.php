@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Magna\Seo\Support;
 
 use Illuminate\Database\Eloquent\Model;
+use Magna\Seo\Analysis\RecordAnalyser;
 
 /**
  * Translates between the SEO editor panel's form state and the magna_seo_meta
@@ -22,7 +23,10 @@ final class EntrySeoState
         'seo_og_title', 'seo_og_description', 'seo_twitter_card', 'seo_focus_keyword',
     ];
 
-    public function __construct(private readonly SeoMetaRepository $repository) {}
+    public function __construct(
+        private readonly SeoMetaRepository $repository,
+        private readonly ?RecordAnalyser $analyser = null,
+    ) {}
 
     /**
      * The form state for a record, defaulting to a blank override when none exists.
@@ -98,6 +102,20 @@ final class EntrySeoState
 
         if ($isBlank && $this->repository->forModel($record) === null) {
             return;
+        }
+
+        // Analysis runs here, on save, so the render path never pays for it and
+        // reopening the editor shows the last result immediately.
+        if ($this->analyser !== null) {
+            $report = $this->analyser->analyse(
+                $record,
+                $keyword,
+                $attributes['title'],
+                $attributes['description'],
+            );
+
+            $attributes['analysis_cache'] = $report->toArray();
+            $attributes['analysis_computed_at'] = now();
         }
 
         $this->repository->upsert($record->getMorphClass(), (string) $record->getKey(), $attributes);

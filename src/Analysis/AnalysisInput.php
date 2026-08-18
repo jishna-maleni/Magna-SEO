@@ -13,22 +13,40 @@ use Magna\Seo\Subjects\SeoSubject;
  */
 final readonly class AnalysisInput
 {
+    /**
+     * @param  string  $html  Body markup, when the source has it. Structural checks
+     *                        (headings, links, image alt text) need markup; the
+     *                        text-only checks work without it.
+     * @param  string  $siteUrl  Used to tell internal links from outbound ones.
+     */
+    /** Parsed structure of the body markup, built once so checks share the work. */
+    public DocumentOutline $outline;
+
     public function __construct(
         public string $keyword,
         public string $title,
         public string $description,
         public string $slug,
         public string $plainText,
-    ) {}
+        public string $html = '',
+        public string $siteUrl = '',
+    ) {
+        $this->outline = new DocumentOutline($html, $siteUrl);
+    }
 
     /**
      * Build an input from a subject, its resolved SEO description and a focus
      * keyword. The slug is the last path segment of the subject URL.
+     *
+     * A source that wants the structural checks to run supplies its body markup
+     * as `raw['html']`; without it those checks report "not available" rather
+     * than guessing from stripped text.
      */
     public static function forSubject(SeoSubject $subject, string $description, string $keyword): self
     {
         $path = (string) parse_url($subject->url, PHP_URL_PATH);
         $slug = ($path !== '' && $path !== '/') ? basename($path) : '';
+        $html = $subject->raw['html'] ?? null;
 
         return new self(
             keyword: trim($keyword),
@@ -36,6 +54,8 @@ final readonly class AnalysisInput
             description: $description,
             slug: $slug,
             plainText: $subject->plainText,
+            html: is_string($html) ? $html : '',
+            siteUrl: $subject->url,
         );
     }
 

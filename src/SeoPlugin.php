@@ -19,15 +19,24 @@ use Magna\Contracts\RegistersSettingsPages;
 use Magna\Plugins\Plugin;
 use Magna\Seo\Analysis\Checks\ContentLengthCheck;
 use Magna\Seo\Analysis\Checks\DescriptionLengthCheck;
+use Magna\Seo\Analysis\Checks\HeadingStructureCheck;
+use Magna\Seo\Analysis\Checks\ImageAltCheck;
 use Magna\Seo\Analysis\Checks\KeywordDensityCheck;
 use Magna\Seo\Analysis\Checks\KeywordInDescriptionCheck;
 use Magna\Seo\Analysis\Checks\KeywordInFirstParagraphCheck;
+use Magna\Seo\Analysis\Checks\KeywordInHeadingCheck;
 use Magna\Seo\Analysis\Checks\KeywordInSlugCheck;
 use Magna\Seo\Analysis\Checks\KeywordInTitleCheck;
+use Magna\Seo\Analysis\Checks\LinkCountCheck;
+use Magna\Seo\Analysis\Checks\ParagraphLengthCheck;
+use Magna\Seo\Analysis\Checks\PassiveVoiceCheck;
 use Magna\Seo\Analysis\Checks\ReadingEaseCheck;
+use Magna\Seo\Analysis\Checks\SentenceLengthCheck;
 use Magna\Seo\Analysis\Checks\TitleLengthCheck;
+use Magna\Seo\Analysis\Checks\TransitionWordsCheck;
 use Magna\Seo\Analysis\ContentAnalyser;
 use Magna\Seo\Analysis\ReadingEase;
+use Magna\Seo\Analysis\RecordAnalyser;
 use Magna\Seo\Commands\SeoAnalyseCommand;
 use Magna\Seo\Commands\SeoImportCommand;
 use Magna\Seo\Commands\SeoIndexNowCommand;
@@ -264,12 +273,34 @@ class SeoPlugin extends Plugin implements DecoratesDeliveryResponse, ExtendsEntr
             new KeywordInDescriptionCheck,
             new KeywordInSlugCheck,
             new KeywordInFirstParagraphCheck,
+            new KeywordInHeadingCheck,
             new KeywordDensityCheck,
             new ContentLengthCheck,
             new TitleLengthCheck,
             new DescriptionLengthCheck,
+            new HeadingStructureCheck,
+            new LinkCountCheck,
+            new ImageAltCheck,
+            new ParagraphLengthCheck,
+            new SentenceLengthCheck,
+            new PassiveVoiceCheck,
+            new TransitionWordsCheck,
             new ReadingEaseCheck(new ReadingEase),
         ]));
+
+        $this->app->bind(RecordAnalyser::class, function ($app): RecordAnalyser {
+            $config = $app['config'];
+            $strings = static fn (mixed $value): array => array_values(
+                array_filter(is_array($value) ? $value : [], 'is_string'),
+            );
+
+            return new RecordAnalyser(
+                $app->make(ContentAnalyser::class),
+                $strings($config->get('seo.entry.title_fields')),
+                $strings($config->get('seo.entry.excerpt_fields')),
+                $strings($config->get('seo.entry.body_fields')),
+            );
+        });
 
         $this->app->bind(Scorecard::class, fn ($app): Scorecard => new Scorecard(
             $app->make(SeoSourceRegistry::class),

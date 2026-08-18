@@ -10,6 +10,7 @@ use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
+use Filament\Schemas\Components\View;
 use Illuminate\Database\Eloquent\Model;
 use Magna\Seo\Support\EntrySeoState;
 
@@ -35,6 +36,8 @@ final class EntrySeoFields
                 ->collapsed()
                 ->columns(2)
                 ->schema([
+                    View::make('seo::filament.serp-preview')->columnSpanFull(),
+
                     TextInput::make('seo_title')
                         ->label('SEO title')
                         ->maxLength(255)
