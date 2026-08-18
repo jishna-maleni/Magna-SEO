@@ -39,6 +39,7 @@ use Magna\Seo\Analysis\ContentAnalyser;
 use Magna\Seo\Analysis\ReadingEase;
 use Magna\Seo\Analysis\RecordAnalyser;
 use Magna\Seo\Commands\SeoAnalyseCommand;
+use Magna\Seo\Commands\SeoBingCommand;
 use Magna\Seo\Commands\SeoImportCommand;
 use Magna\Seo\Commands\SeoIndexNowCommand;
 use Magna\Seo\Commands\SeoRedirectsCommand;
@@ -54,7 +55,9 @@ use Magna\Seo\Filament\Pages\SeoSettingsPage;
 use Magna\Seo\Filament\Resources\SeoNotFoundResource;
 use Magna\Seo\Filament\Resources\SeoRedirectResource;
 use Magna\Seo\Http\Middleware\HandleSeoRedirects;
+use Magna\Seo\Integrations\IndexNowQueue;
 use Magna\Seo\Jobs\RunSiteScanJob;
+use Magna\Seo\Listeners\PingIndexNow;
 use Magna\Seo\Listeners\PurgeSitemapCache;
 use Magna\Seo\Media\SocialImageResolver;
 use Magna\Seo\Meta\IndexabilityPolicy;
@@ -136,6 +139,12 @@ class SeoPlugin extends Plugin implements DecoratesDeliveryResponse, ExtendsEntr
             $this->app->make(HttpKernel::class)->pushMiddleware(HandleSeoRedirects::class);
         }
 
+        // Tell IndexNow a URL changed. Buffered and batched by the listener, and
+        // it does nothing at all until the site opts in.
+        foreach ([EntryPublished::class, EntryUpdated::class, EntryUnpublished::class, EntryDeleted::class] as $event) {
+            $this->listen($event, PingIndexNow::class);
+        }
+
         $this->scheduleScan();
 
         $purge = function (): void {
@@ -185,6 +194,7 @@ class SeoPlugin extends Plugin implements DecoratesDeliveryResponse, ExtendsEntr
             SeoScanCommand::class,
             SeoAnalyseCommand::class,
             SeoIndexNowCommand::class,
+            SeoBingCommand::class,
             SeoScorecardCommand::class,
             SeoImportCommand::class,
         ];
@@ -316,6 +326,22 @@ class SeoPlugin extends Plugin implements DecoratesDeliveryResponse, ExtendsEntr
             new TransitionWordsCheck,
             new ReadingEaseCheck(new ReadingEase),
         ]));
+
+        $this->app->bind(IndexNowQueue::class, function ($app): IndexNowQueue {
+            $window = $app['config']->get('seo.indexnow.batch_window', 3600);
+
+            return new IndexNowQueue(is_int($window) && $window > 0 ? $window : 3600);
+        });
+
+        $this->app->bind(PingIndexNow::class, function ($app): PingIndexNow {
+            $delay = $app['config']->get('seo.indexnow.batch_delay', 60);
+
+            return new PingIndexNow(
+                $app->make(IndexNowQueue::class),
+                $app->make(EntryUrlResolver::class),
+                is_int($delay) && $delay >= 0 ? $delay : 60,
+            );
+        });
 
         $this->app->bind(RecordAnalyser::class, function ($app): RecordAnalyser {
             $config = $app['config'];

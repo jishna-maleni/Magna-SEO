@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Magna\Seo\Settings;
 
+use Magna\Settings\Attributes\Secret;
 use Magna\Settings\Settings;
 
 /**
@@ -70,6 +71,32 @@ class SeoSettings extends Settings
 
     /** IndexNow key, hosted at /{key}.txt and echoed in submissions. Empty = not yet generated. */
     public string $indexnow_key = '';
+
+    /**
+     * Submit a URL to IndexNow automatically whenever its entry is published,
+     * updated or deleted. Off by default: it is an outbound request the site
+     * owner should opt into.
+     */
+    public bool $indexnow_auto_submit = false;
+
+    /**
+     * Google Search Console. The property URL is exactly as it appears in Search
+     * Console ("https://example.com/" or "sc-domain:example.com"). The client
+     * secret and refresh token are encrypted at rest.
+     */
+    public string $search_console_site = '';
+
+    public string $search_console_client_id = '';
+
+    #[Secret]
+    public string $search_console_client_secret = '';
+
+    #[Secret]
+    public string $search_console_refresh_token = '';
+
+    /** Bing Webmaster Tools API key, encrypted at rest. */
+    #[Secret]
+    public string $bing_webmaster_api_key = '';
 
     /** Google Search Console site-verification token (google-site-verification meta). */
     public string $google_site_verification = '';

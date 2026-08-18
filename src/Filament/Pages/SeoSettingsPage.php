@@ -16,6 +16,7 @@ use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Magna\Seo\Integrations\SearchConsole;
 use Magna\Seo\Settings\SeoSettings;
 use UnitEnum;
 
@@ -63,9 +64,17 @@ class SeoSettingsPage extends Page implements HasForms
             'person_name' => $settings->person_name,
             'social_profiles' => $settings->social_profiles,
             'twitter_site' => $settings->twitter_site,
+            'twitter_card_type' => $settings->twitter_card_type,
+            'search_url_template' => $settings->search_url_template,
             'default_og_image' => $settings->default_og_image,
             'noindex_non_production' => $settings->noindex_non_production,
             'indexnow_key' => $settings->indexnow_key,
+            'indexnow_auto_submit' => $settings->indexnow_auto_submit,
+            'search_console_site' => $settings->search_console_site,
+            'search_console_client_id' => $settings->search_console_client_id,
+            'search_console_client_secret' => $settings->search_console_client_secret,
+            'search_console_refresh_token' => $settings->search_console_refresh_token,
+            'bing_webmaster_api_key' => $settings->bing_webmaster_api_key,
             'google_site_verification' => $settings->google_site_verification,
             'bing_site_verification' => $settings->bing_site_verification,
             'pinterest_site_verification' => $settings->pinterest_site_verification,
@@ -99,6 +108,11 @@ class SeoSettingsPage extends Page implements HasForms
                             ->helperText('%%excerpt%% falls back to the page body.')
                             ->columnSpanFull()
                             ->maxLength(255),
+                        TextInput::make('search_url_template')
+                            ->label('Site search URL')
+                            ->helperText('e.g. https://example.com/search?q={search_term_string} — advertises a sitelinks search box. Leave blank to omit it.')
+                            ->columnSpanFull()
+                            ->maxLength(500),
                     ]),
 
                 Section::make('Site identity')
@@ -114,6 +128,15 @@ class SeoSettingsPage extends Page implements HasForms
                             ->label('Twitter/X @handle')
                             ->helperText('With or without the leading @.')
                             ->maxLength(50),
+                        Select::make('twitter_card_type')
+                            ->label('Default card type')
+                            ->options([
+                                '' => 'Automatic (large image when the page has one)',
+                                'summary' => 'Summary',
+                                'summary_large_image' => 'Summary with large image',
+                            ])
+                            ->default('')
+                            ->selectablePlaceholder(false),
                         TextInput::make('organization_name')
                             ->label('Organization name')
                             ->maxLength(150),
@@ -140,6 +163,39 @@ class SeoSettingsPage extends Page implements HasForms
                             ->label('IndexNow key')
                             ->helperText('Served at /{key}.txt. Generated automatically on first submission if left blank.')
                             ->maxLength(128),
+                        Toggle::make('indexnow_auto_submit')
+                            ->label('Submit to IndexNow automatically')
+                            ->helperText('Tells Bing, Yandex and others as soon as a page is published, updated or deleted. Changes are batched, not sent one per save.'),
+                    ]),
+
+                Section::make('Search Console')
+                    ->description('Shows how each page is actually performing in Google search, next to the page itself. The secret and refresh token are encrypted at rest.')
+                    ->columns(2)
+                    ->schema([
+                        TextInput::make('search_console_site')
+                            ->label('Property URL')
+                            ->helperText('Exactly as it appears in Search Console, e.g. https://example.com/ or sc-domain:example.com')
+                            ->maxLength(255),
+                        TextInput::make('search_console_client_id')
+                            ->label('OAuth client id')
+                            ->maxLength(255),
+                        TextInput::make('search_console_client_secret')
+                            ->label('OAuth client secret')
+                            ->password()
+                            ->revealable()
+                            ->maxLength(255),
+                        TextInput::make('search_console_refresh_token')
+                            ->label('Refresh token')
+                            ->password()
+                            ->revealable()
+                            ->maxLength(512),
+                        TextInput::make('bing_webmaster_api_key')
+                            ->label('Bing Webmaster API key')
+                            ->helperText('Optional. IndexNow already covers Bing; use this only to have submissions show in your Webmaster account.')
+                            ->password()
+                            ->revealable()
+                            ->columnSpanFull()
+                            ->maxLength(255),
                     ]),
 
                 Section::make('Search-engine verification')
@@ -174,14 +230,28 @@ class SeoSettingsPage extends Page implements HasForms
             static fn (mixed $v): bool => is_string($v) && trim($v) !== '',
         ));
         $settings->twitter_site = $string('twitter_site');
+        $settings->twitter_card_type = in_array($string('twitter_card_type'), ['summary', 'summary_large_image'], true)
+            ? $string('twitter_card_type')
+            : '';
+        $settings->search_url_template = $string('search_url_template');
         $settings->default_og_image = $string('default_og_image');
         $settings->noindex_non_production = (bool) ($data['noindex_non_production'] ?? false);
         $settings->indexnow_key = $string('indexnow_key');
+        $settings->indexnow_auto_submit = (bool) ($data['indexnow_auto_submit'] ?? false);
+        $settings->search_console_site = $string('search_console_site');
+        $settings->search_console_client_id = $string('search_console_client_id');
+        $settings->search_console_client_secret = $string('search_console_client_secret');
+        $settings->search_console_refresh_token = $string('search_console_refresh_token');
+        $settings->bing_webmaster_api_key = $string('bing_webmaster_api_key');
         $settings->google_site_verification = $string('google_site_verification');
         $settings->bing_site_verification = $string('bing_site_verification');
         $settings->pinterest_site_verification = $string('pinterest_site_verification');
         $settings->yandex_site_verification = $string('yandex_site_verification');
         $settings->save();
+
+        // Credentials may have changed; a cached token minted from the old ones
+        // would fail every call until it expired.
+        app(SearchConsole::class)->forgetToken();
 
         Notification::make()->title('SEO settings saved.')->success()->send();
     }

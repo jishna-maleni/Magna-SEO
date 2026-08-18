@@ -8,11 +8,15 @@ use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Components\View;
 use Illuminate\Database\Eloquent\Model;
+use Magna\Content\Entry;
+use Magna\Seo\Integrations\SearchConsole;
 use Magna\Seo\Support\EntrySeoState;
+use Magna\Seo\Url\EntryUrlResolver;
 
 /**
  * The SEO section appended to every entry content type's admin form via
@@ -67,7 +71,54 @@ final class EntrySeoFields
                     TextInput::make('seo_twitter_card')->label('Twitter card type')->dehydrated(false),
                     Textarea::make('seo_og_description')->label('Social description')->rows(2)->dehydrated(false)->columnSpanFull(),
                     TextInput::make('seo_focus_keyword')->label('Focus keyword')->dehydrated(false)->columnSpanFull(),
+
+                    // Real performance for this exact URL, when the site has
+                    // connected Search Console. Hidden entirely when it has not,
+                    // rather than showing an empty widget nobody asked for.
+                    Text::make(fn (?Model $record): string => self::searchConsoleSummary($record))
+                        ->visible(fn (): bool => app(SearchConsole::class)->isConfigured())
+                        ->columnSpanFull(),
                 ]),
         ];
+    }
+
+    /**
+     * A one-line Search Console summary for the record's own URL.
+     *
+     * Failures are already swallowed by the integration, so the worst case here
+     * is "no data yet" — an editor form must never break because a third-party
+     * API is down.
+     */
+    private static function searchConsoleSummary(?Model $record): string
+    {
+        if ($record === null) {
+            return 'Search Console data appears once the page has been saved.';
+        }
+
+        $handle = $record instanceof Entry ? $record->getHandle() : null;
+
+        if ($handle === null) {
+            return 'Search Console data is unavailable for this content type.';
+        }
+
+        $url = app(EntryUrlResolver::class)->forPayload($handle, $record->attributesToArray());
+
+        if ($url === '') {
+            return 'This content type has no public URL, so there is nothing to report.';
+        }
+
+        $metrics = app(SearchConsole::class)->metricsFor($url);
+
+        if ($metrics === null) {
+            return 'Search Console has no data for this URL yet.';
+        }
+
+        return sprintf(
+            'Last 28 days: %d clicks, %d impressions, %.1f%% CTR, average position %.1f.',
+            $metrics['clicks'],
+            $metrics['impressions'],
+            $metrics['ctr'] * 100,
+            $metrics['position'],
+        );
     }
 }

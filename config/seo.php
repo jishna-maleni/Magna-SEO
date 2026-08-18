@@ -163,6 +163,15 @@ return [
 
     'indexnow' => [
         'endpoint' => 'https://api.indexnow.org/indexnow',
+
+        /*
+        | Automatic submission (enabled in SEO settings) buffers changed URLs and
+        | flushes them as one batch after "batch_delay" seconds, so a bulk publish
+        | is one request rather than hundreds. "batch_window" is how long a URL may
+        | sit in the buffer before it is considered stale.
+        */
+        'batch_delay' => 60,
+        'batch_window' => 3600,
     ],
 
 ];
