@@ -362,6 +362,7 @@ class SeoPlugin extends Plugin implements DecoratesDeliveryResponse, ExtendsEntr
             $app->make(MetaResolver::class),
             $app->make(SchemaGraphBuilder::class),
             $app->environment('production'),
+            $app->make(SitemapGenerator::class),
         ));
 
         $this->app->bind(SiteScanner::class, function ($app): SiteScanner {
