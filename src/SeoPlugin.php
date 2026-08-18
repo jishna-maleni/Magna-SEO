@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Magna\Seo;
 
 use Illuminate\Console\Command;
+use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Magna\Content\Events\EntryCreated;
 use Magna\Content\Events\EntryDeleted;
 use Magna\Content\Events\EntryPublished;
@@ -12,6 +13,7 @@ use Magna\Content\Events\EntryUnpublished;
 use Magna\Content\Events\EntryUpdated;
 use Magna\Contracts\DecoratesDeliveryResponse;
 use Magna\Contracts\ExtendsEntryForm;
+use Magna\Contracts\RegistersAdminResources;
 use Magna\Contracts\RegistersCommands;
 use Magna\Contracts\RegistersSettingsPages;
 use Magna\Plugins\Plugin;
@@ -29,6 +31,7 @@ use Magna\Seo\Analysis\ReadingEase;
 use Magna\Seo\Commands\SeoAnalyseCommand;
 use Magna\Seo\Commands\SeoImportCommand;
 use Magna\Seo\Commands\SeoIndexNowCommand;
+use Magna\Seo\Commands\SeoRedirectsCommand;
 use Magna\Seo\Commands\SeoRobotsCommand;
 use Magna\Seo\Commands\SeoScanCommand;
 use Magna\Seo\Commands\SeoScorecardCommand;
@@ -38,11 +41,16 @@ use Magna\Seo\Delivery\EntryPayloadMapper;
 use Magna\Seo\Filament\EntrySeoFields;
 use Magna\Seo\Filament\Pages\SeoHealthPage;
 use Magna\Seo\Filament\Pages\SeoSettingsPage;
+use Magna\Seo\Filament\Resources\SeoNotFoundResource;
+use Magna\Seo\Filament\Resources\SeoRedirectResource;
+use Magna\Seo\Http\Middleware\HandleSeoRedirects;
 use Magna\Seo\Listeners\PurgeSitemapCache;
 use Magna\Seo\Media\SocialImageResolver;
 use Magna\Seo\Meta\IndexabilityPolicy;
 use Magna\Seo\Meta\MetaResolver;
 use Magna\Seo\Models\SeoMeta;
+use Magna\Seo\Redirects\NotFoundLogger;
+use Magna\Seo\Redirects\RedirectStore;
 use Magna\Seo\Registry\SeoSourceRegistry;
 use Magna\Seo\Scan\Checks\DuplicateDescriptionCheck;
 use Magna\Seo\Scan\Checks\DuplicateTitleCheck;
@@ -76,7 +84,7 @@ use Magna\Settings\UrlSettings;
  * delegates the delivery decoration to {@see DeliverySeoDecorator}, holding no
  * domain logic itself.
  */
-class SeoPlugin extends Plugin implements DecoratesDeliveryResponse, ExtendsEntryForm, RegistersCommands, RegistersSettingsPages
+class SeoPlugin extends Plugin implements DecoratesDeliveryResponse, ExtendsEntryForm, RegistersAdminResources, RegistersCommands, RegistersSettingsPages
 {
     /**
      * Append the per-entity SEO panel to every content type's entry form.
@@ -103,6 +111,13 @@ class SeoPlugin extends Plugin implements DecoratesDeliveryResponse, ExtendsEntr
             $this->listen($event, PurgeSitemapCache::class);
         }
 
+        // Global, not route-group, middleware: a URL with no matching route never
+        // reaches a route group at all, and that is exactly the case a redirect
+        // has to cover. It still acts only on 404s, so a live page pays nothing.
+        if ($this->app->make('config')->get('seo.not_found.enabled', true) !== false) {
+            $this->app->make(HttpKernel::class)->pushMiddleware(HandleSeoRedirects::class);
+        }
+
         $purge = function (): void {
             $this->app->make(SitemapGenerator::class)->purge();
         };
@@ -117,11 +132,18 @@ class SeoPlugin extends Plugin implements DecoratesDeliveryResponse, ExtendsEntr
         return [SeoSettingsPage::class, SeoHealthPage::class];
     }
 
+    /** @return list<class-string> */
+    public function adminResources(): array
+    {
+        return [SeoRedirectResource::class, SeoNotFoundResource::class];
+    }
+
     /** @return list<class-string<Command>> */
     public function commands(): array
     {
         return [
             SeoRobotsCommand::class,
+            SeoRedirectsCommand::class,
             SeoScanCommand::class,
             SeoAnalyseCommand::class,
             SeoIndexNowCommand::class,
@@ -210,6 +232,27 @@ class SeoPlugin extends Plugin implements DecoratesDeliveryResponse, ExtendsEntr
         // Scoped so the site-default social image is resolved at most once per
         // request, keeping the delivery list path query-free.
         $this->app->scoped(SocialImageResolver::class);
+
+        // Scoped: the rule set is read once and reused across the chain walk and
+        // any further lookups in the same request.
+        $this->app->scoped(RedirectStore::class, function ($app): RedirectStore {
+            $hops = $app['config']->get('seo.redirects.max_hops', 5);
+
+            return new RedirectStore(is_int($hops) && $hops > 0 ? $hops : 5);
+        });
+
+        $this->app->bind(NotFoundLogger::class, function ($app): NotFoundLogger {
+            $config = $app['config'];
+            $rate = $config->get('seo.not_found.sample_rate', 1.0);
+            $max = $config->get('seo.not_found.max_rows', 5000);
+            $prefixes = $config->get('seo.not_found.ignore_prefixes');
+
+            return new NotFoundLogger(
+                is_numeric($rate) ? (float) $rate : 1.0,
+                is_int($max) && $max > 0 ? $max : 5000,
+                array_values(array_filter(is_array($prefixes) ? $prefixes : [], 'is_string')),
+            );
+        });
 
         // Scoped, not singleton: site settings are memoised for one request and
         // refreshed on the next, so a page of N entries costs one settings read

@@ -95,6 +95,41 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Redirects
+    |--------------------------------------------------------------------------
+    |
+    | How many rules a chain may be collapsed through before the walker stops.
+    | Five is generous: crawlers give up well before that, so a site needing more
+    | has a rule-set problem the ceiling should surface rather than hide.
+    |
+    */
+
+    'redirects' => [
+        'max_hops' => 5,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | 404 logging
+    |--------------------------------------------------------------------------
+    |
+    | Distinct 404 paths are counted so editors can turn the ones that matter
+    | into redirects. Because anyone can request unlimited distinct URLs, the log
+    | is bounded two ways: "sample_rate" (1.0 = record everything, 0.1 = roughly
+    | one in ten) and "max_rows", enforced by evicting the least recently seen
+    | paths. Prefixes listed here are never logged.
+    |
+    */
+
+    'not_found' => [
+        'enabled' => true,
+        'sample_rate' => 1.0,
+        'max_rows' => 5000,
+        'ignore_prefixes' => ['/admin', '/livewire', '/api', '/build', '/storage', '/vendor'],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | IndexNow
     |--------------------------------------------------------------------------
     |

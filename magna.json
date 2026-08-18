@@ -23,7 +23,7 @@
         "seo.integrations.manage"
     ],
     "uninstall": {
-        "tables": ["seo_scan_issues", "seo_scans", "magna_seo_meta"],
+        "tables": ["seo_not_found_log", "seo_redirects", "seo_scan_issues", "seo_scans", "magna_seo_meta"],
         "contentTypes": []
     }
 }
