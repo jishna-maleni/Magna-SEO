@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Magna\Seo\Tests\Support;
 
+use Illuminate\Database\Eloquent\Model;
 use Magna\Seo\Contracts\SeoSubjectSource;
 use Magna\Seo\Subjects\SeoSubject;
 use RuntimeException;
@@ -22,11 +23,23 @@ final class FakeSeoSubjectSource implements SeoSubjectSource
         private array $subjects = [],
         private readonly bool $throwOnResolve = false,
         private readonly bool $throwOnChunk = false,
+        private readonly ?string $modelClass = null,
     ) {}
 
     public function handle(): string
     {
         return $this->handle;
+    }
+
+    /**
+     * Swap the backing content, so a test can prove a cached build is stale until
+     * it is purged.
+     *
+     * @param  array<string, SeoSubject>  $subjects
+     */
+    public function replace(array $subjects): void
+    {
+        $this->subjects = $subjects;
     }
 
     public function label(): string
@@ -56,6 +69,7 @@ final class FakeSeoSubjectSource implements SeoSubjectSource
 
     public function modelClass(): ?string
     {
-        return null;
+        /** @var class-string<Model>|null */
+        return $this->modelClass;
     }
 }

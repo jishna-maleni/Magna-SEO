@@ -36,11 +36,17 @@ final class SocialImageResolver
             ?? $subject->primaryImage()
             ?? $this->siteDefault($settings);
 
-        if ($image === null) {
+        // A Twitter-specific override is the only reason to carry two images; when
+        // absent, Twitter reuses the Open Graph one and no extra query is made.
+        $twitter = $this->fromId($override?->twitter_image_id)?->forRole('twitter');
+
+        if ($image === null && $twitter === null) {
             return $subject;
         }
 
-        return $subject->withImages([$image]);
+        $images = array_values(array_filter([$image, $twitter]));
+
+        return $subject->withImages($images);
     }
 
     private function fromId(?string $id): ?SeoImage

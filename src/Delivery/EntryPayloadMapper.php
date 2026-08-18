@@ -8,6 +8,7 @@ use DateTimeImmutable;
 use Magna\Seo\Enums\SubjectType;
 use Magna\Seo\Subjects\SeoImage;
 use Magna\Seo\Subjects\SeoSubject;
+use Magna\Seo\Url\EntryUrlResolver;
 use Throwable;
 
 /**
@@ -31,6 +32,8 @@ final class EntryPayloadMapper
         private readonly array $bodyFields,
         private readonly array $imageFields,
         private readonly string $defaultLocale = 'en',
+        private readonly ?EntryUrlResolver $urls = null,
+        private readonly EntryIndexability $indexability = new EntryIndexability,
     ) {}
 
     /**
@@ -47,19 +50,20 @@ final class EntryPayloadMapper
         $id = isset($payload['id']) && is_string($payload['id']) ? $payload['id'] : '';
         $excerpt = $this->firstString($payload, $this->excerptFields);
         $body = $this->firstString($payload, $this->bodyFields) ?? '';
+        $url = $this->urls?->forPayload($contentType, $payload) ?? '';
 
         return new SeoSubject(
             key: 'entry:'.$contentType.':'.$id,
             type: SubjectType::Page,
-            url: '',
+            url: $url,
             title: $title,
             locale: $this->localeFrom($payload),
-            indexable: ($payload['status'] ?? null) === 'published',
+            indexable: $this->indexability->isIndexable($payload, $url !== ''),
             updatedAt: $this->dateFrom($payload, 'updated_at') ?? new DateTimeImmutable,
             plainText: $this->plainText($body),
             excerpt: $excerpt,
             publishedAt: $this->dateFrom($payload, 'published_at'),
-            images: $this->images($payload),
+            images: $this->images($payload) ?: $this->imagesInBody($body),
         );
     }
 
@@ -97,6 +101,32 @@ final class EntryPayloadMapper
         }
 
         return [];
+    }
+
+    /**
+     * Last rung of the social-image fallback chain: the first <img> in the body.
+     * No dimensions are available from markup alone, so this is strictly worse
+     * than a media-field image — hence it is only reached when every configured
+     * image field came up empty.
+     *
+     * @return list<SeoImage>
+     */
+    private function imagesInBody(string $html): array
+    {
+        if ($html === '' || ! preg_match('/<img\b[^>]*\bsrc\s*=\s*"([^"]+)"/i', $html, $matches)) {
+            return [];
+        }
+
+        $url = html_entity_decode($matches[1], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $scheme = strtolower((string) parse_url($url, PHP_URL_SCHEME));
+
+        // Reject data: and other non-fetchable schemes — a social crawler cannot
+        // use them, and an inline payload would bloat every response.
+        if ($scheme !== '' && ! in_array($scheme, ['http', 'https'], true)) {
+            return [];
+        }
+
+        return [new SeoImage(url: $url)];
     }
 
     /**

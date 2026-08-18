@@ -29,6 +29,9 @@ final readonly class SeoSubject
      * @param  list<SeoImage>  $images  Ordered; the first is the preferred social image.
      * @param  list<SeoCrumb>  $breadcrumbs  Root-first trail.
      * @param  array<string, mixed>  $raw  Source-specific extras (e.g. faq blocks, feed URL) read by opt-in consumers.
+     * @param  string|null  $modelId  Primary key of the backing model, when the source has one.
+     *                                Lets collection callers bulk-load per-entity SEO overrides
+     *                                (see SeoMetaRepository::forMany) instead of querying per subject.
      */
     public function __construct(
         public string $key,
@@ -46,6 +49,7 @@ final readonly class SeoSubject
         public array $breadcrumbs = [],
         public ?SeoAuthor $author = null,
         public array $raw = [],
+        public ?string $modelId = null,
     ) {}
 
     /**
@@ -53,6 +57,22 @@ final readonly class SeoSubject
      */
     public function primaryImage(): ?SeoImage
     {
+        return $this->socialImage(null);
+    }
+
+    /**
+     * The image for one network — `null` for the general/Open Graph image,
+     * "twitter" for a Twitter-specific one. Falls back to the first image the
+     * subject carries, so a network-specific override is optional everywhere.
+     */
+    public function socialImage(?string $role = null): ?SeoImage
+    {
+        foreach ($this->images as $image) {
+            if ($image->role === $role) {
+                return $image;
+            }
+        }
+
         return $this->images[0] ?? null;
     }
 
@@ -80,6 +100,7 @@ final readonly class SeoSubject
             breadcrumbs: $this->breadcrumbs,
             author: $this->author,
             raw: $this->raw,
+            modelId: $this->modelId,
         );
     }
 }

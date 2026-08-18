@@ -21,6 +21,28 @@ return [
         'excerpt_fields' => ['excerpt', 'summary', 'description', 'dek', 'subtitle'],
         'body_fields' => ['body', 'content', 'text'],
         'image_fields' => ['og_image', 'featured_image', 'image', 'cover', 'thumbnail'],
+
+        /*
+        | Entry URL patterns
+        |
+        | Core owns no entry-to-URL map — the frontend that renders an entry does.
+        | Map each content type handle to the path its frontend serves it at; `*`
+        | is the fallback for types not listed. Available tokens: {type}, {slug},
+        | {id}, {locale}, {year}, {month}, {day} (dates from published_at).
+        |
+        | A content type with no pattern has no public URL, and SEO reads that as
+        | "not publicly renderable": such entries are never given a canonical, are
+        | excluded from sitemaps, and resolve to noindex. Removing `*` therefore
+        | makes the mapping strictly opt-in.
+        |
+        | Examples:
+        |   'post' => '/blog/{slug}',
+        |   'news' => '/{year}/{month}/{slug}',
+        */
+
+        'url_patterns' => [
+            '*' => '/{type}/{slug}',
+        ],
     ],
 
     /*
@@ -48,6 +70,13 @@ return [
 
     'sitemap' => [
         'cache_ttl' => 3600,
+
+        /*
+        | URLs per child sitemap. Deliberately well under the protocol's 50 000
+        | maximum: smaller files reprocess faster after a content change and keep
+        | a failure contained to one page instead of a whole source.
+        */
+        'max_urls' => 5000,
     ],
 
     /*

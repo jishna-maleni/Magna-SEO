@@ -10,14 +10,22 @@ use Magna\Seo\Subjects\SeoSubject;
 
 /**
  * Single source of truth for the robots meta directive. Precedence, strongest
- * last: the subject's own indexability, then a non-production safety override,
- * then the per-entity override. A page can always be pushed *out* of the index
- * (by env or by an editor), but a subject the source deemed non-indexable is
- * never forced back in.
+ * last: the subject's own indexability, then the environment guards (non-production,
+ * maintenance mode, preview requests), then the per-entity override. A page can
+ * always be pushed *out* of the index (by env or by an editor), but a subject the
+ * source deemed non-indexable is never forced back in.
  */
 final class IndexabilityPolicy
 {
-    public function __construct(private readonly bool $isProduction) {}
+    /**
+     * @param  bool  $isPreview  True for a preview-token request — always noindex, no exceptions.
+     * @param  bool  $isMaintenance  True while the app is down for maintenance.
+     */
+    public function __construct(
+        private readonly bool $isProduction,
+        private readonly bool $isPreview = false,
+        private readonly bool $isMaintenance = false,
+    ) {}
 
     /**
      * Build the `robots` meta content, e.g. "index, follow" or
@@ -30,6 +38,13 @@ final class IndexabilityPolicy
 
         // Staging/dev must never be indexed unless deliberately allowed.
         if (! $this->isProduction && $settings->noindex_non_production) {
+            $index = false;
+        }
+
+        // A preview renders unpublished content at a shareable URL; it is never
+        // indexable, and unlike the environment guard this is not configurable.
+        // Maintenance mode is transient and equally must not be captured.
+        if ($this->isPreview || $this->isMaintenance) {
             $index = false;
         }
 

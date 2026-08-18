@@ -49,6 +49,19 @@ class SeoSettings extends Settings
     /** The @handle for twitter:site (with or without the leading @). */
     public string $twitter_site = '';
 
+    /**
+     * Default twitter:card type. Blank picks one automatically: a large image
+     * card when the page has an image, a summary card when it does not.
+     */
+    public string $twitter_card_type = '';
+
+    /**
+     * Site search URL with `{search_term_string}` as the placeholder, e.g.
+     * "https://example.com/search?q={search_term_string}". When set, the WebSite
+     * schema node advertises a SearchAction. Blank omits it.
+     */
+    public string $search_url_template = '';
+
     /** Media id (ULID) of the default social share image, used when a subject has none. */
     public string $default_og_image = '';
 

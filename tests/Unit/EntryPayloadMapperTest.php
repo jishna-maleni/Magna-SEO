@@ -6,6 +6,7 @@ namespace Magna\Seo\Tests\Unit;
 
 use Magna\Seo\Delivery\EntryPayloadMapper;
 use Magna\Seo\Enums\SubjectType;
+use Magna\Seo\Url\EntryUrlResolver;
 use PHPUnit\Framework\TestCase;
 
 final class EntryPayloadMapperTest extends TestCase
@@ -18,6 +19,7 @@ final class EntryPayloadMapperTest extends TestCase
             bodyFields: ['body'],
             imageFields: ['og_image', 'image'],
             defaultLocale: 'en',
+            urls: new EntryUrlResolver('https://example.com', ['*' => '/{type}/{slug}']),
         );
     }
 
@@ -30,6 +32,7 @@ final class EntryPayloadMapperTest extends TestCase
     {
         $subject = $this->mapper()->fromPayload('article', [
             'id' => '01H',
+            'slug' => 'bonjour',
             'status' => 'published',
             'locale' => 'fr',
             'name' => 'Bonjour',
@@ -48,7 +51,7 @@ final class EntryPayloadMapperTest extends TestCase
         $this->assertSame('fr', $subject->locale);
         $this->assertTrue($subject->indexable);
         $this->assertSame('2026-08-01', $subject->publishedAt?->format('Y-m-d'));
-        $this->assertSame('', $subject->url);
+        $this->assertSame('https://example.com/article/bonjour', $subject->url);
     }
 
     public function test_draft_status_is_not_indexable_and_locale_falls_back(): void

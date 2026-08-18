@@ -5,6 +5,11 @@ declare(strict_types=1);
 namespace Magna\Seo;
 
 use Illuminate\Console\Command;
+use Magna\Content\Events\EntryCreated;
+use Magna\Content\Events\EntryDeleted;
+use Magna\Content\Events\EntryPublished;
+use Magna\Content\Events\EntryUnpublished;
+use Magna\Content\Events\EntryUpdated;
 use Magna\Contracts\DecoratesDeliveryResponse;
 use Magna\Contracts\ExtendsEntryForm;
 use Magna\Contracts\RegistersCommands;
@@ -33,9 +38,11 @@ use Magna\Seo\Delivery\EntryPayloadMapper;
 use Magna\Seo\Filament\EntrySeoFields;
 use Magna\Seo\Filament\Pages\SeoHealthPage;
 use Magna\Seo\Filament\Pages\SeoSettingsPage;
+use Magna\Seo\Listeners\PurgeSitemapCache;
 use Magna\Seo\Media\SocialImageResolver;
 use Magna\Seo\Meta\IndexabilityPolicy;
 use Magna\Seo\Meta\MetaResolver;
+use Magna\Seo\Models\SeoMeta;
 use Magna\Seo\Registry\SeoSourceRegistry;
 use Magna\Seo\Scan\Checks\DuplicateDescriptionCheck;
 use Magna\Seo\Scan\Checks\DuplicateTitleCheck;
@@ -54,6 +61,9 @@ use Magna\Seo\Schema\Nodes\WebPageNodeFactory;
 use Magna\Seo\Schema\Nodes\WebSiteNodeFactory;
 use Magna\Seo\Schema\SchemaGraphBuilder;
 use Magna\Seo\Scorecard\Scorecard;
+use Magna\Seo\Sitemap\SitemapGenerator;
+use Magna\Seo\Support\RequestContext;
+use Magna\Seo\Url\EntryUrlResolver;
 use Magna\Settings\UrlSettings;
 
 /**
@@ -85,6 +95,20 @@ class SeoPlugin extends Plugin implements DecoratesDeliveryResponse, ExtendsEntr
         // SEO owns its own public URLs (robots.txt, sitemaps), registered so they
         // win over any renderer plugin's catch-all and work with no renderer.
         $this->loadRoutesFrom('routes/web.php', 'web');
+
+        // Content changes invalidate the sitemaps. Editing a per-entity override
+        // counts too: flipping a page to noindex must remove it from the sitemap,
+        // not leave it advertised until the TTL lapses.
+        foreach ([EntryCreated::class, EntryUpdated::class, EntryDeleted::class, EntryPublished::class, EntryUnpublished::class] as $event) {
+            $this->listen($event, PurgeSitemapCache::class);
+        }
+
+        $purge = function (): void {
+            $this->app->make(SitemapGenerator::class)->purge();
+        };
+
+        SeoMeta::saved($purge);
+        SeoMeta::deleted($purge);
     }
 
     /** @return list<class-string> */
@@ -116,8 +140,31 @@ class SeoPlugin extends Plugin implements DecoratesDeliveryResponse, ExtendsEntr
 
         $this->app->bind(
             IndexabilityPolicy::class,
-            fn ($app): IndexabilityPolicy => new IndexabilityPolicy($app->environment('production')),
+            fn ($app): IndexabilityPolicy => new IndexabilityPolicy(
+                $app->environment('production'),
+                $app->make(RequestContext::class)->isPreview(),
+                $app->make(RequestContext::class)->isMaintenance(),
+            ),
         );
+
+        // Scoped: the preview/maintenance verdict is a property of the request,
+        // so it is decided once and reused by every subject rendered in it.
+        $this->app->scoped(RequestContext::class);
+
+        // Scoped so the site base URL is read from settings at most once per
+        // request; the resolver itself is pure, keeping delivery query-free.
+        $this->app->scoped(EntryUrlResolver::class, function ($app): EntryUrlResolver {
+            $patterns = $app['config']->get('seo.entry.url_patterns');
+            $clean = [];
+
+            foreach (is_array($patterns) ? $patterns : [] as $type => $pattern) {
+                if (is_string($type) && is_string($pattern) && $pattern !== '') {
+                    $clean[$type] = $pattern;
+                }
+            }
+
+            return new EntryUrlResolver((string) UrlSettings::get()->frontend_url, $clean);
+        });
 
         $this->app->bind(MetaResolver::class, function ($app): MetaResolver {
             $length = $app['config']->get('seo.description_length', 155);
@@ -142,6 +189,7 @@ class SeoPlugin extends Plugin implements DecoratesDeliveryResponse, ExtendsEntr
                 $strings($config->get('seo.entry.body_fields')),
                 $strings($config->get('seo.entry.image_fields')),
                 is_string($locale) && $locale !== '' ? $locale : 'en',
+                $app->make(EntryUrlResolver::class),
             );
         });
 

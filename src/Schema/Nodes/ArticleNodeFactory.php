@@ -18,12 +18,13 @@ final class ArticleNodeFactory implements SchemaNodeFactory
     public function make(SchemaContext $context): array
     {
         $subject = $context->subject;
+        $type = $this->schemaType($subject->type, $subject->raw['schema_type'] ?? null);
 
-        if ($subject->type !== SubjectType::Article) {
+        if ($type === null) {
             return [];
         }
 
-        $node = ['@type' => 'Article'];
+        $node = ['@type' => $type];
 
         if ($context->canonical !== null) {
             $node['@id'] = $context->canonical.'#article';
@@ -62,5 +63,21 @@ final class ArticleNodeFactory implements SchemaNodeFactory
         }
 
         return [$node];
+    }
+
+    /**
+     * The subject's kind decides the subtype, but a source may name a more precise
+     * one via `raw['schema_type']` (e.g. NewsArticle). Anything outside the
+     * allowlist is ignored rather than trusted into the graph.
+     */
+    private function schemaType(SubjectType $type, mixed $requested): ?string
+    {
+        $allowed = ['Article', 'BlogPosting', 'NewsArticle', 'TechArticle', 'ScholarlyArticle', 'Report'];
+
+        if (is_string($requested) && in_array($requested, $allowed, true)) {
+            return $requested;
+        }
+
+        return $type->articleSchemaType();
     }
 }

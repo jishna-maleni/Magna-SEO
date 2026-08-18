@@ -13,6 +13,14 @@ Route::get('/robots.txt', RobotsController::class)->name('seo.robots');
 
 Route::get('/sitemap.xml', [SitemapController::class, 'index'])->name('seo.sitemap.index');
 
+// Paginated child sitemaps. Declared before the unsuffixed form so "-{digits}"
+// is read as a page number; a source handle may therefore not end in one, which
+// SeoSourceRegistry enforces at registration time.
+Route::get('/sitemap-{source}-{page}.xml', [SitemapController::class, 'child'])
+    ->where('source', '[a-z0-9-]+')
+    ->where('page', '[0-9]+')
+    ->name('seo.sitemap.child.page');
+
 Route::get('/sitemap-{source}.xml', [SitemapController::class, 'child'])
     ->where('source', '[a-z0-9-]+')
     ->name('seo.sitemap.child');

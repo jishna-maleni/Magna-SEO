@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Log;
 use Magna\Seo\Meta\MetaResolver;
 use Magna\Seo\Registry\SeoSourceRegistry;
 use Magna\Seo\Schema\SchemaGraphBuilder;
+use Magna\Seo\Schema\SchemaValidator;
 use Magna\Seo\Settings\SeoSettings;
 use Magna\Seo\Subjects\SeoSubject;
 use Throwable;
@@ -27,6 +28,7 @@ final class Scorecard
         private readonly MetaResolver $resolver,
         private readonly SchemaGraphBuilder $schema,
         private readonly bool $isProduction,
+        private readonly SchemaValidator $validator = new SchemaValidator,
     ) {}
 
     public function run(): ScorecardReport
@@ -126,20 +128,31 @@ final class Scorecard
     private function structuredDataValid(array $subjects, SeoSettings $settings): ScorecardResult
     {
         $invalid = 0;
+        $firstError = null;
+
         foreach ($subjects as $subject) {
             $head = $this->resolver->resolve($subject, null, $settings);
             $graph = $this->schema->build($subject, $head, $settings);
 
+            $errors = $this->validator->validate($graph);
+
             if ($graph !== null && json_encode($graph, self::JSON_FLAGS) === false) {
+                $errors[] = 'JSON-LD failed to encode.';
+            }
+
+            if ($errors !== []) {
                 $invalid++;
+                $firstError ??= $errors[0];
             }
         }
 
         return new ScorecardResult(
             'schema-valid',
-            'Structured data encodes on every page',
+            'Structured data parses and validates on every page',
             $invalid === 0,
-            $invalid === 0 ? 'All JSON-LD encodes cleanly.' : "{$invalid} page(s) produced invalid JSON-LD.",
+            $invalid === 0
+                ? 'All JSON-LD is well-formed.'
+                : "{$invalid} page(s) produced invalid JSON-LD (first: {$firstError}).",
         );
     }
 

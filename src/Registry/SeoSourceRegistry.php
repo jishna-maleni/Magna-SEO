@@ -37,6 +37,15 @@ final class SeoSourceRegistry
             throw new InvalidArgumentException('An SEO subject source must declare a non-empty handle.');
         }
 
+        if (! preg_match('/^[a-z0-9]+(-[a-z0-9]+)*$/', $handle) || preg_match('/-\d+$/', $handle) === 1) {
+            // The handle becomes a sitemap file name, where a trailing "-<digits>"
+            // is the page number: "sitemap-news-2.xml" must mean page 2 of "news",
+            // never page 1 of a source called "news-2".
+            throw new InvalidArgumentException(
+                "SEO subject source handle \"{$handle}\" must be lowercase, dash-separated, and must not end in a number.",
+            );
+        }
+
         if (isset($this->sources[$handle])) {
             throw new InvalidArgumentException(
                 "An SEO subject source with handle \"{$handle}\" is already registered.",

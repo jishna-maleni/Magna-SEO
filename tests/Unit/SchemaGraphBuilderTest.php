@@ -135,7 +135,7 @@ final class SchemaGraphBuilderTest extends TestCase
         $this->assertSame(1200, $imageNode['width']);
         $this->assertSame('Alt', $imageNode['caption']);
 
-        $this->assertNull($this->node($graph, 'Article'));
+        $this->assertNull($this->node($graph, 'BlogPosting'));
         $this->assertNull($this->node($graph, 'BreadcrumbList'));
     }
 
@@ -151,7 +151,7 @@ final class SchemaGraphBuilderTest extends TestCase
             $this->orgSettings(),
         );
 
-        $article = $this->node($graph, 'Article');
+        $article = $this->node($graph, 'BlogPosting');
         $crumbs = $this->node($graph, 'BreadcrumbList');
 
         $this->assertNotNull($article);
@@ -222,5 +222,73 @@ final class SchemaGraphBuilderTest extends TestCase
         $this->assertArrayNotHasKey('isPartOf', $page);
         $this->assertArrayNotHasKey('description', $page);
         $this->assertSame('Content Title', $page['name']);
+    }
+
+    public function test_a_doc_subject_is_published_as_a_tech_article(): void
+    {
+        $graph = $this->builder()->build($this->subject(type: SubjectType::Doc), $this->head(), $this->orgSettings());
+
+        $this->assertNotNull($this->node($graph, 'TechArticle'));
+        $this->assertNull($this->node($graph, 'BlogPosting'));
+    }
+
+    public function test_a_source_may_name_a_more_precise_article_subtype(): void
+    {
+        $subject = new SeoSubject(
+            key: 'k',
+            type: SubjectType::Article,
+            url: 'https://site.test/p',
+            title: 'Breaking',
+            locale: 'en',
+            indexable: true,
+            updatedAt: new DateTimeImmutable('2026-08-14T00:00:00+00:00'),
+            raw: ['schema_type' => 'NewsArticle'],
+        );
+
+        $graph = $this->builder()->build($subject, $this->head(), $this->orgSettings());
+
+        $this->assertNotNull($this->node($graph, 'NewsArticle'));
+    }
+
+    public function test_an_unknown_requested_schema_type_is_ignored(): void
+    {
+        $subject = new SeoSubject(
+            key: 'k',
+            type: SubjectType::Article,
+            url: 'https://site.test/p',
+            title: 'T',
+            locale: 'en',
+            indexable: true,
+            updatedAt: new DateTimeImmutable('2026-08-14T00:00:00+00:00'),
+            raw: ['schema_type' => 'Malicious'],
+        );
+
+        $graph = $this->builder()->build($subject, $this->head(), $this->orgSettings());
+
+        $this->assertNotNull($this->node($graph, 'BlogPosting'));
+        $this->assertNull($this->node($graph, 'Malicious'));
+    }
+
+    public function test_the_website_node_advertises_a_search_action_when_configured(): void
+    {
+        $settings = $this->orgSettings();
+        $settings->search_url_template = 'https://site.test/search?q={search_term_string}';
+
+        $site = $this->node($this->builder()->build($this->subject(), $this->head(), $settings), 'WebSite');
+
+        $this->assertNotNull($site);
+        $this->assertSame('SearchAction', $site['potentialAction'][0]['@type']);
+        $this->assertSame('required name=search_term_string', $site['potentialAction'][0]['query-input']);
+    }
+
+    public function test_a_search_template_without_the_placeholder_is_not_emitted(): void
+    {
+        $settings = $this->orgSettings();
+        $settings->search_url_template = 'https://site.test/search';
+
+        $site = $this->node($this->builder()->build($this->subject(), $this->head(), $settings), 'WebSite');
+
+        $this->assertNotNull($site);
+        $this->assertArrayNotHasKey('potentialAction', $site);
     }
 }

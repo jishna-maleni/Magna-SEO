@@ -48,7 +48,7 @@ final class MetaResolver
         }
 
         $properties = $this->openGraph($subject, $override, $settings, $title, $description, $canonical, $image);
-        $this->twitter($names, $override, $settings, $title, $description, $image);
+        $this->twitter($names, $override, $settings, $title, $description, $subject->socialImage('twitter'));
 
         $links = [];
         if ($canonical !== null) {
@@ -161,8 +161,7 @@ final class MetaResolver
      */
     private function twitter(array &$names, ?SeoMeta $override, SeoSettings $settings, string $title, ?string $description, ?SeoImage $image): void
     {
-        $names['twitter:card'] = $this->trimmed($override?->twitter_card)
-            ?? ($image !== null ? 'summary_large_image' : 'summary');
+        $names['twitter:card'] = $this->cardType($override, $settings, $image);
         $names['twitter:title'] = $this->trimmed($override?->twitter_title) ?? $title;
 
         $twitterDescription = $this->trimmed($override?->twitter_description) ?? $description;
@@ -178,6 +177,25 @@ final class MetaResolver
         if ($image !== null) {
             $names['twitter:image'] = $image->url;
         }
+    }
+
+    /**
+     * Per-entity override, then the site default, then an automatic choice. Both
+     * configured values are checked against the card types Twitter actually
+     * accepts, so a typo degrades to the automatic pick instead of emitting an
+     * invalid card.
+     */
+    private function cardType(?SeoMeta $override, SeoSettings $settings, ?SeoImage $image): string
+    {
+        $allowed = ['summary', 'summary_large_image', 'app', 'player'];
+
+        foreach ([$this->trimmed($override?->twitter_card), $this->trimmed($settings->twitter_card_type)] as $candidate) {
+            if ($candidate !== null && in_array($candidate, $allowed, true)) {
+                return $candidate;
+            }
+        }
+
+        return $image !== null ? 'summary_large_image' : 'summary';
     }
 
     /**
