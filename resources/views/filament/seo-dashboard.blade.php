@@ -8,6 +8,7 @@
 @php
     use Magna\Seo\Filament\Pages\SeoHealthPage;
     use Magna\Seo\Filament\Pages\SeoSettingsPage;
+    use Magna\Seo\Filament\Pages\SeoSetupPage;
     use Magna\Seo\Support\PanelUrl;
 
     $data = $this->summary();
@@ -16,6 +17,8 @@
     // take the first one down when that route is not registered.
     $settingsUrl = PanelUrl::for(SeoSettingsPage::class);
     $healthUrl = PanelUrl::for(SeoHealthPage::class);
+    $setupUrl = PanelUrl::for(SeoSetupPage::class);
+    $setup = $this->setup();
     $health = $data['health'];
     $issues = $data['issues'];
     $search = $data['search'];
@@ -42,6 +45,12 @@
 @endphp
 
 <x-filament-panels::page>
+    {{-- SETUP: first, and only while there is something to finish. A half-built
+         install cannot be judged by the numbers below it. --}}
+    @if ($setup)
+        @include('seo::filament.partials.setup-banner', ['setup' => $setup, 'setupUrl' => $setupUrl])
+    @endif
+
     {{-- KPI row --}}
     <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div class="rounded-2xl border border-gray-200 p-5 dark:border-gray-700">
@@ -106,7 +115,9 @@
             </div>
         </div>
     </div>
-
+    {{-- ACT: the reason the page exists. Kept directly under the numbers,
+         above the chart, because someone who opens this dashboard has come
+         to fix something, not to admire a trend line. --}}
     {{-- What to do next --}}
     @if ($issues['topCheck'])
         <div class="mt-6 rounded-2xl border border-primary-200 bg-primary-50 p-5 dark:border-primary-500/20 dark:bg-primary-500/10">
@@ -126,6 +137,16 @@
         </div>
     @endif
 
+    {{-- Findings, in full. Previously its own sidebar entry; the summary above
+         answers "how am I doing", and this answers "what exactly is wrong". --}}
+    <div class="mt-8">
+        <h3 class="text-base font-semibold text-gray-950 dark:text-white">What needs fixing</h3>
+        <p class="mb-3 text-xs text-gray-400">Every finding from the last scan, with how to fix it.</p>
+
+        @include('seo::filament.partials.findings', ['data' => $this->findings()])
+    </div>
+
+    {{-- CONTEXT: how the site is trending and where it stands overall. --}}
     <div class="mt-6 grid gap-6 lg:grid-cols-3">
         {{-- Trend --}}
         <div class="rounded-2xl border border-gray-200 p-5 lg:col-span-2 dark:border-gray-700">
@@ -187,6 +208,8 @@
         </div>
     </div>
 
+
+    {{-- OPPORTUNITY: work that pays best for the effort. --}}
     {{-- Striking distance --}}
     @if ($data['striking'] !== [])
         <div class="mt-6 rounded-2xl border border-gray-200 p-5 dark:border-gray-700">
@@ -219,17 +242,6 @@
             </div>
         </div>
     @endif
-
-    {{-- Findings, in full. Previously its own sidebar entry; the summary above
-         answers "how am I doing", and this answers "what exactly is wrong". --}}
-    <div class="mt-8">
-        <h3 class="text-base font-semibold text-gray-950 dark:text-white">What needs fixing</h3>
-        <p class="mb-3 text-xs text-gray-400">Every finding from the last scan, with how to fix it.</p>
-
-        @include('seo::filament.partials.findings', ['data' => $this->findings()])
-    </div>
-
-    @include('seo::filament.partials.keyword-coverage', ['coverage' => $this->keywordCoverage()])
 
     {{-- Top queries --}}
     @if ($search['queries'])
@@ -267,4 +279,7 @@
             </div>
         </div>
     @endif
+
+    {{-- AUDIT: whole-site checks, least urgent, longest to read. --}}
+    @include('seo::filament.partials.keyword-coverage', ['coverage' => $this->keywordCoverage()])
 </x-filament-panels::page>

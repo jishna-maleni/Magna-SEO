@@ -17,6 +17,7 @@ use Magna\Seo\Models\SeoNotFound;
 use Magna\Seo\Models\SeoRedirect;
 use Magna\Seo\Models\SeoScan;
 use Magna\Seo\Redirects\MatchType;
+use Magna\Seo\Settings\SeoSettings;
 use Magna\Testing\PluginTestCase;
 use Magna\Users\User;
 use Magna\Users\UserStatus;
@@ -130,6 +131,27 @@ final class AdminPageRenderTest extends PluginTestCase
             ->assertOk()
             ->set('search', 'nothing-matches-this')
             ->assertOk();
+    }
+
+    public function test_the_dashboard_offers_setup_until_it_is_dismissed(): void
+    {
+        // A fresh install has steps outstanding, so the prompt leads the page.
+        Livewire::test(SeoDashboardPage::class)
+            ->assertOk()
+            ->assertSee('Finish setting up SEO')
+            ->assertSee('steps done');
+
+        Livewire::test(SeoDashboardPage::class)
+            ->call('dismissSetup')
+            ->assertOk();
+
+        // Dismissal is honoured even with steps left: someone who has decided a
+        // step does not apply should not be nagged forever.
+        $this->assertTrue(SeoSettings::get()->setup_completed);
+
+        Livewire::test(SeoDashboardPage::class)
+            ->assertOk()
+            ->assertDontSee('Finish setting up SEO');
     }
 
     public function test_the_setup_checklist_renders_and_counts_its_steps(): void

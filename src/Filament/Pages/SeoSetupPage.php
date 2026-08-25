@@ -7,12 +7,9 @@ namespace Magna\Seo\Filament\Pages;
 use BackedEnum;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Magna\Seo\Dashboard\SetupChecklist;
 use Magna\Seo\Jobs\RunSiteScanJob;
-use Magna\Seo\Models\SeoScan;
-use Magna\Seo\Registry\SeoSourceRegistry;
 use Magna\Seo\Settings\SeoSettings;
-use Magna\Seo\Support\PanelUrl;
-use Magna\Settings\UrlSettings;
 use UnitEnum;
 
 /**
@@ -61,63 +58,7 @@ class SeoSetupPage extends Page
      */
     public function steps(): array
     {
-        $settings = SeoSettings::get();
-        $urls = UrlSettings::get();
-        $sources = app(SeoSourceRegistry::class)->all();
-
-        return [
-            [
-                'id' => 'site-url',
-                'title' => 'Set the site URL',
-                'done' => trim((string) $urls->frontend_url) !== '',
-                'detail' => 'Canonical URLs, sitemaps and structured data are all built from this. Nothing else works properly without it.',
-                'url' => null,
-                'action' => null,
-            ],
-            [
-                'id' => 'identity',
-                'title' => 'Name the site and who is behind it',
-                'done' => $settings->site_name !== ''
-                    && ($settings->organization_name !== '' || $settings->person_name !== ''),
-                'detail' => 'Used in titles and in the Organization or Person node search engines use to identify the site.',
-                'url' => PanelUrl::for(SeoSettingsPage::class),
-                'action' => 'Open settings',
-            ],
-            [
-                'id' => 'sources',
-                'title' => 'Content is registered with SEO',
-                'done' => $sources !== [],
-                'detail' => $sources === []
-                    ? 'No content plugin has registered a source yet, so there is nothing to optimise. Enable a content plugin first.'
-                    : count($sources).' source(s) registered: '.implode(', ', array_keys($sources)).'.',
-                'url' => null,
-                'action' => null,
-            ],
-            [
-                'id' => 'ai',
-                'title' => 'Decide your AI crawler policy',
-                'done' => $settings->setup_completed,
-                'detail' => 'Training, AI search and live user fetches are three separate decisions. Blocking AI search removes you from assistant answers; blocking training does not.',
-                'url' => PanelUrl::for(SeoSettingsPage::class),
-                'action' => 'Choose',
-            ],
-            [
-                'id' => 'robots',
-                'title' => 'Let the generated robots.txt take effect',
-                'done' => ! is_file(public_path('robots.txt')),
-                'detail' => 'A static public/robots.txt is served before the application and overrides everything here. Run "php artisan seo:robots" to move it aside — it renames, never deletes.',
-                'url' => null,
-                'action' => null,
-            ],
-            [
-                'id' => 'scan',
-                'title' => 'Run the first scan',
-                'done' => SeoScan::query()->exists(),
-                'detail' => 'Checks every page for the problems that keep good content from ranking, and tells you what to fix first.',
-                'url' => null,
-                'action' => 'Run now',
-            ],
-        ];
+        return app(SetupChecklist::class)->steps();
     }
 
     public function runScan(): void

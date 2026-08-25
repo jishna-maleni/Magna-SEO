@@ -10,11 +10,13 @@ use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Illuminate\Support\Collection;
 use Magna\Seo\Dashboard\DashboardSummary;
+use Magna\Seo\Dashboard\SetupChecklist;
 use Magna\Seo\Jobs\RunSiteScanJob;
 use Magna\Seo\Models\SeoScan;
 use Magna\Seo\Models\SeoScanIssue;
 use Magna\Seo\Scan\KeywordCoverage;
 use Magna\Seo\Scan\ScanSummary;
+use Magna\Seo\Settings\SeoSettings;
 use UnitEnum;
 
 /**
@@ -62,6 +64,31 @@ class SeoDashboardPage extends Page
             'striking' => $summary->strikingDistance($search['queries']),
             'notFound' => $summary->notFoundCount(),
         ];
+    }
+
+    /**
+     * Setup progress, or null once there is nothing left to prompt about.
+     *
+     * @return array{done: int, total: int, percent: int, complete: bool, next: array<string, mixed>|null}|null
+     */
+    public function setup(): ?array
+    {
+        $checklist = app(SetupChecklist::class);
+
+        return $checklist->shouldPrompt() ? $checklist->progress() : null;
+    }
+
+    /**
+     * Stop offering setup. Sets the same flag the setup page's own dismiss does,
+     * so the two cannot disagree about whether the prompt is finished with.
+     */
+    public function dismissSetup(): void
+    {
+        $settings = SeoSettings::get();
+        $settings->setup_completed = true;
+        $settings->save();
+
+        Notification::make()->title('Setup hidden. Find it again under SEO settings.')->success()->send();
     }
 
     /**
