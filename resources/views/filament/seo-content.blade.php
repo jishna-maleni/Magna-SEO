@@ -28,8 +28,13 @@
             @endforeach
         </div>
 
+        {{-- Sized by a plugin-owned class, not `w-full sm:w-64`. The plugin's
+             stylesheet sits in the `components` layer so it can never beat a
+             utility the host does ship, and `w-full` is one — the field took the
+             whole row and squeezed the filters onto two lines. A class no host
+             build defines has nothing to lose to. --}}
         <input type="search" wire:model.live.debounce.400ms="search" placeholder="Search titles and URLs…"
-            class="w-full rounded-lg border-gray-300 text-sm dark:border-gray-700 dark:bg-white/5 sm:w-64" />
+            class="magna-seo-search rounded-lg border-gray-300 text-sm dark:border-gray-700 dark:bg-white/5" />
     </div>
 
     <p class="mt-3 text-xs text-gray-500 dark:text-gray-400">

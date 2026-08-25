@@ -27,8 +27,21 @@
     .tabular-nums { font-variant-numeric: tabular-nums; }
     .space-y-1 > :not([hidden]) ~ :not([hidden]) { margin-top: calc(var(--spacing) * 1); }
 
+    /* ── Plugin-owned components ────────────────────────────────────────────── */
+
+    /* Rules in this layer cannot beat a utility the host build does ship, so
+       anything that needs to override one gets its own class instead. The
+       content list's search field is the case: `w-full sm:w-64` left it full
+       width at every size, because `w-full` is a host utility and the `sm:w-64`
+       here sits in a lower layer. A name no host build defines has nothing to
+       lose to. */
+    .magna-seo-search { width: 100%; }
+
     @media (width >= 40rem) {
-        .sm\:w-64 { width: calc(var(--spacing) * 64); }
+        .magna-seo-search { width: calc(var(--spacing) * 64); }
+    }
+
+    @media (width >= 40rem) {
         .sm\:justify-between { justify-content: space-between; }
 
         /* Title, description, save — the content list's inline editor. Collapsing

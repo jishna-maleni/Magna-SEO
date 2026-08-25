@@ -105,6 +105,57 @@ final class AdminStylesheetTest extends PluginTestCase
         }
     }
 
+    public function test_no_shipped_responsive_class_has_to_beat_a_host_utility(): void
+    {
+        // Rules here live in the `components` layer, below the host's
+        // `utilities`, so a class shipped here can supply what the host lacks
+        // but can never override what it provides. Pairing a shipped
+        // `sm:w-64` with `w-full` therefore does nothing at any width — which
+        // left the content list's search field spanning the whole row and
+        // pushing its filter chips onto a second line.
+        //
+        // Anything that must win gets a plugin-owned class instead (see
+        // .magna-seo-search), which has no host counterpart to lose to.
+        $css = $this->css();
+
+        preg_match_all('/\.(sm|md|lg|xl)\\\\:([a-z-]+?)-[\w.\\\\\[\]\/#]+\s*\{/', $css, $shipped, PREG_SET_ORDER);
+
+        $properties = array_unique(array_map(static fn (array $m): string => $m[2], $shipped));
+
+        foreach ($this->viewFiles() as $file) {
+            preg_match_all('/class="([^"]*)"/', (string) file_get_contents($file), $attributes);
+
+            foreach ($attributes[1] as $blob) {
+                $classes = preg_split('/\s+/', trim($blob)) ?: [];
+
+                foreach ($properties as $property) {
+                    $responsive = array_filter(
+                        $classes,
+                        static fn (string $c): bool => preg_match('/^(sm|md|lg|xl):'.preg_quote($property, '/').'-/', $c) === 1,
+                    );
+
+                    if ($responsive === []) {
+                        continue;
+                    }
+
+                    $base = array_filter(
+                        $classes,
+                        static fn (string $c): bool => preg_match('/^'.preg_quote($property, '/').'-/', $c) === 1,
+                    );
+
+                    $this->assertSame(
+                        [],
+                        array_values($base),
+                        basename($file).' pairs '.implode(' ', $responsive).' with '.implode(' ', $base)
+                        .'. The responsive class is shipped by this plugin and sits below the host\'s utilities, '
+                        .'so it cannot override the unprefixed one and the layout will not change at any width. '
+                        .'Use a plugin-owned class instead.',
+                    );
+                }
+            }
+        }
+    }
+
     public function test_views_use_no_arbitrary_class_the_stylesheet_does_not_define(): void
     {
         // Arbitrary values (grid-cols-[1fr_2fr_auto] and friends) are the classes
