@@ -29,6 +29,7 @@ use Magna\Seo\Analysis\Checks\KeywordInHeadingCheck;
 use Magna\Seo\Analysis\Checks\KeywordInSlugCheck;
 use Magna\Seo\Analysis\Checks\KeywordInTitleCheck;
 use Magna\Seo\Analysis\Checks\LinkCountCheck;
+use Magna\Seo\Analysis\Checks\PageWeightCheck;
 use Magna\Seo\Analysis\Checks\ParagraphLengthCheck;
 use Magna\Seo\Analysis\Checks\PassiveVoiceCheck;
 use Magna\Seo\Analysis\Checks\ReadingEaseCheck;
@@ -59,6 +60,7 @@ use Magna\Seo\Integrations\IndexNowQueue;
 use Magna\Seo\Jobs\RunSiteScanJob;
 use Magna\Seo\Listeners\PingIndexNow;
 use Magna\Seo\Listeners\PurgeGeneratedFiles;
+use Magna\Seo\Listeners\WarnOnWeakPublish;
 use Magna\Seo\Media\SocialImageResolver;
 use Magna\Seo\Meta\IndexabilityPolicy;
 use Magna\Seo\Meta\MetaResolver;
@@ -69,6 +71,7 @@ use Magna\Seo\Registry\SeoSourceRegistry;
 use Magna\Seo\Scan\Checks\CanonicalConflictCheck;
 use Magna\Seo\Scan\Checks\DuplicateDescriptionCheck;
 use Magna\Seo\Scan\Checks\DuplicateTitleCheck;
+use Magna\Seo\Scan\Checks\HeavyPageCheck;
 use Magna\Seo\Scan\Checks\HreflangReciprocityCheck;
 use Magna\Seo\Scan\Checks\MissingDescriptionCheck;
 use Magna\Seo\Scan\Checks\MissingImageAltCheck;
@@ -79,6 +82,7 @@ use Magna\Seo\Scan\Checks\RobotsSitemapConflictCheck;
 use Magna\Seo\Scan\Checks\SchemaValidationCheck;
 use Magna\Seo\Scan\Checks\SitemapRedirectCheck;
 use Magna\Seo\Scan\Checks\ThinContentCheck;
+use Magna\Seo\Scan\ScanReporter;
 use Magna\Seo\Scan\SiteScanner;
 use Magna\Seo\Schema\Nodes\ArticleNodeFactory;
 use Magna\Seo\Schema\Nodes\BreadcrumbNodeFactory;
@@ -144,6 +148,10 @@ class SeoPlugin extends Plugin implements DecoratesDeliveryResponse, ExtendsEntr
         foreach ([EntryPublished::class, EntryUpdated::class, EntryUnpublished::class, EntryDeleted::class] as $event) {
             $this->listen($event, PingIndexNow::class);
         }
+
+        // Warn the author at publish time about the problems that are cheap to
+        // check and expensive to leave. Never blocks the publish.
+        $this->listen(EntryPublished::class, WarnOnWeakPublish::class);
 
         $this->scheduleScan();
 
@@ -325,6 +333,7 @@ class SeoPlugin extends Plugin implements DecoratesDeliveryResponse, ExtendsEntr
             new PassiveVoiceCheck,
             new TransitionWordsCheck,
             new ReadingEaseCheck(new ReadingEase),
+            new PageWeightCheck,
         ]));
 
         $this->app->bind(IndexNowQueue::class, function ($app): IndexNowQueue {
@@ -367,6 +376,8 @@ class SeoPlugin extends Plugin implements DecoratesDeliveryResponse, ExtendsEntr
 
         $this->app->bind(SiteScanner::class, function ($app): SiteScanner {
             $thin = $app['config']->get('seo.scan.thin_content_words', 100);
+            $weightConfig = $app['config']->get('seo.scan.page_weight');
+            $weight = is_array($weightConfig) ? $weightConfig : [];
             $robotsPath = $app['config']->get('seo.robots.static_path');
 
             return new SiteScanner(
@@ -391,7 +402,13 @@ class SeoPlugin extends Plugin implements DecoratesDeliveryResponse, ExtendsEntr
                         $app->make(MetaResolver::class),
                         $app->make(SchemaGraphBuilder::class),
                     ),
+                    new HeavyPageCheck(
+                        is_int($weight['max_html_bytes'] ?? null) ? $weight['max_html_bytes'] : 150000,
+                        is_int($weight['max_inline_bytes'] ?? null) ? $weight['max_inline_bytes'] : 50000,
+                        is_int($weight['max_dom_nodes'] ?? null) ? $weight['max_dom_nodes'] : 1500,
+                    ),
                 ],
+                $app->make(ScanReporter::class),
             );
         });
     }

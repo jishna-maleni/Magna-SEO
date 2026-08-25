@@ -98,6 +98,20 @@ return [
         | scheduler; it needs a worker to be running.
         */
         'schedule' => '0 3 * * 0',
+
+        /*
+        | Page-weight thresholds, measured from the markup with no network call.
+        | A page over double "max_html_bytes", or over "max_inline_bytes" of
+        | inlined script and style, is reported as a warning; the DOM-node and
+        | single-threshold cases are notices. Raise these for a site whose pages
+        | are legitimately long (a reference manual), lower them for a site that
+        | is mostly short posts.
+        */
+        'page_weight' => [
+            'max_html_bytes' => 150000,
+            'max_inline_bytes' => 50000,
+            'max_dom_nodes' => 1500,
+        ],
     ],
 
     /*

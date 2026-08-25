@@ -12,6 +12,7 @@ use Illuminate\Support\Collection;
 use Magna\Seo\Filament\Resources\SeoRedirectResource;
 use Magna\Seo\Models\SeoScan;
 use Magna\Seo\Models\SeoScanIssue;
+use Magna\Seo\Scan\KeywordCoverage;
 use Magna\Seo\Scan\ScanSummary;
 use Magna\Seo\Scan\SiteScanner;
 use Throwable;
@@ -96,6 +97,17 @@ class SeoHealthPage extends Page
         }
 
         return ['url' => $url, 'label' => 'Open page', 'external' => true];
+    }
+
+    /**
+     * Site-wide keyword coverage: pages nobody decided a purpose for, and pages
+     * competing with each other for the same one.
+     *
+     * @return array{total: int, covered: int, uncovered: list<array{source: string, title: string, url: string}>, cannibalised: array<string, list<array{source: string, title: string, url: string}>>}
+     */
+    public function keywordCoverage(): array
+    {
+        return app(KeywordCoverage::class)->report();
     }
 
     public function runScan(): void

@@ -26,6 +26,7 @@ final class SiteScanner
     public function __construct(
         private readonly SeoSourceRegistry $registry,
         private readonly array $checks,
+        private readonly ?ScanReporter $reporter = null,
     ) {}
 
     public function scan(): SeoScan
@@ -39,7 +40,7 @@ final class SiteScanner
             }
         }
 
-        return DB::transaction(function () use ($subjects, $issues): SeoScan {
+        $scan = DB::transaction(function () use ($subjects, $issues): SeoScan {
             $scan = SeoScan::create([
                 'url_count' => count($subjects),
                 'issue_count' => count($issues),
@@ -51,6 +52,12 @@ final class SiteScanner
 
             return $scan;
         });
+
+        // Outside the transaction: a notification failure must not roll back a
+        // scan that already completed successfully.
+        $this->reporter?->report($scan);
+
+        return $scan;
     }
 
     /**
