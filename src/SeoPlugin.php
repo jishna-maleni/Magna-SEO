@@ -52,6 +52,7 @@ use Magna\Seo\Contracts\SeoSubjectSource;
 use Magna\Seo\Delivery\DeliverySeoDecorator;
 use Magna\Seo\Delivery\EntryPayloadMapper;
 use Magna\Seo\Filament\EntrySeoFields;
+use Magna\Seo\Filament\Pages\SeoContentPage;
 use Magna\Seo\Filament\Pages\SeoDashboardPage;
 use Magna\Seo\Filament\Pages\SeoHealthPage;
 use Magna\Seo\Filament\Pages\SeoSettingsPage;
@@ -191,7 +192,7 @@ class SeoPlugin extends Plugin implements DecoratesDeliveryResponse, ExtendsEntr
     /** @return list<class-string> */
     public function settingsPages(): array
     {
-        return [SeoDashboardPage::class, SeoSettingsPage::class, SeoHealthPage::class];
+        return [SeoDashboardPage::class, SeoContentPage::class, SeoSettingsPage::class, SeoHealthPage::class];
     }
 
     /** @return list<class-string> */
