@@ -81,6 +81,11 @@ example (`plugins-dev/magna-cms/docs/src/Seo/DocsSubjectSource.php`).
   `/robots.txt` (staging is disallowed by default).
 - **hreflang** — emitted on the rendered head, the delivery payload and the
   sitemap, from the subject's alternates.
+- **AI platforms** — per-purpose crawler control in `robots.txt` (training,
+  AI search, live user fetches, decided separately), plus `/llms.txt` and an
+  optional `/llms-full.txt` built from the same content set as the sitemaps.
+  See [AI platforms](docs/ai-platforms.md) for which of those actually affects
+  indexing — only one of them does.
 - **Redirects and 404s** — exact, query-specific and regex rules with 301/302/
   307/308/410, chains collapsed and loops broken, CSV import/export (including
   Yoast and Rank Math exports), and a bounded 404 log with one-click "redirect
@@ -175,6 +180,7 @@ edited in the admin. Credentials are encrypted at rest.
 
 ## Documentation
 
+- [AI platforms: llms.txt and crawler control](docs/ai-platforms.md)
 - [Integrating a content plugin](docs/integration.md)
 - [Template tokens](docs/tokens.md)
 - [Structured data](docs/schema.md)

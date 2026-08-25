@@ -8,6 +8,7 @@ use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TagsInput;
+use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Forms\Concerns\InteractsWithForms;
@@ -70,6 +71,12 @@ class SeoSettingsPage extends Page implements HasForms
             'noindex_non_production' => $settings->noindex_non_production,
             'indexnow_key' => $settings->indexnow_key,
             'indexnow_auto_submit' => $settings->indexnow_auto_submit,
+            'llms_txt_enabled' => $settings->llms_txt_enabled,
+            'llms_txt_summary' => $settings->llms_txt_summary,
+            'llms_full_enabled' => $settings->llms_full_enabled,
+            'allow_ai_training' => $settings->allow_ai_training,
+            'allow_ai_search' => $settings->allow_ai_search,
+            'allow_ai_user_fetch' => $settings->allow_ai_user_fetch,
             'search_console_site' => $settings->search_console_site,
             'search_console_client_id' => $settings->search_console_client_id,
             'search_console_client_secret' => $settings->search_console_client_secret,
@@ -168,6 +175,32 @@ class SeoSettingsPage extends Page implements HasForms
                             ->helperText('Tells Bing, Yandex and others as soon as a page is published, updated or deleted. Changes are batched, not sent one per save.'),
                     ]),
 
+                Section::make('AI platforms')
+                    ->description('Two different things. The crawler switches decide whether AI platforms may use your site at all — that is the part with teeth. llms.txt is a curated map a model reads once it is already looking at your site; it does not affect indexing.')
+                    ->columns(2)
+                    ->schema([
+                        Toggle::make('allow_ai_search')
+                            ->label('Allow AI search crawlers')
+                            ->helperText('OAI-SearchBot, Claude-SearchBot, PerplexityBot. Turning this off removes your site from AI-assistant answers.'),
+                        Toggle::make('allow_ai_training')
+                            ->label('Allow crawling for model training')
+                            ->helperText('GPTBot, ClaudeBot, Google-Extended, CCBot and others. Turning this off costs no search traffic.'),
+                        Toggle::make('allow_ai_user_fetch')
+                            ->label('Allow live fetches on a user request')
+                            ->helperText('ChatGPT-User, Claude-User, Perplexity-User — someone pasted your URL and asked about it.'),
+                        Toggle::make('llms_txt_enabled')
+                            ->label('Publish /llms.txt'),
+                        Toggle::make('llms_full_enabled')
+                            ->label('Also publish /llms-full.txt')
+                            ->helperText('Inlines the text of every page. Useful for a small documentation site, heavy for a large one.'),
+                        Textarea::make('llms_txt_summary')
+                            ->label('Site summary for llms.txt')
+                            ->helperText('One paragraph describing what this site is. Emitted as the file\'s summary line.')
+                            ->rows(2)
+                            ->columnSpanFull()
+                            ->maxLength(500),
+                    ]),
+
                 Section::make('Search Console')
                     ->description('Shows how each page is actually performing in Google search, next to the page itself. The secret and refresh token are encrypted at rest.')
                     ->columns(2)
@@ -238,6 +271,12 @@ class SeoSettingsPage extends Page implements HasForms
         $settings->noindex_non_production = (bool) ($data['noindex_non_production'] ?? false);
         $settings->indexnow_key = $string('indexnow_key');
         $settings->indexnow_auto_submit = (bool) ($data['indexnow_auto_submit'] ?? false);
+        $settings->llms_txt_enabled = (bool) ($data['llms_txt_enabled'] ?? false);
+        $settings->llms_full_enabled = (bool) ($data['llms_full_enabled'] ?? false);
+        $settings->llms_txt_summary = $string('llms_txt_summary');
+        $settings->allow_ai_training = (bool) ($data['allow_ai_training'] ?? false);
+        $settings->allow_ai_search = (bool) ($data['allow_ai_search'] ?? false);
+        $settings->allow_ai_user_fetch = (bool) ($data['allow_ai_user_fetch'] ?? false);
         $settings->search_console_site = $string('search_console_site');
         $settings->search_console_client_id = $string('search_console_client_id');
         $settings->search_console_client_secret = $string('search_console_client_secret');

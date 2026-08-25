@@ -102,6 +102,27 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | llms.txt
+    |--------------------------------------------------------------------------
+    |
+    | /llms.txt is a curated markdown map of the site for language models, read
+    | at inference time. It is a convention, not a crawling standard: whether an
+    | AI platform may use the site at all is governed by robots.txt, configured
+    | in SEO settings.
+    |
+    | "full_max_characters" caps /llms-full.txt, which inlines page text. The
+    | point of the file is to fit in a context window, so a site larger than the
+    | cap is truncated with a note pointing back at /llms.txt.
+    |
+    */
+
+    'llms' => [
+        'cache_ttl' => 3600,
+        'full_max_characters' => 500000,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | robots.txt
     |--------------------------------------------------------------------------
     |

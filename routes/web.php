@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Support\Facades\Route;
 use Magna\Seo\Http\Controllers\IndexNowKeyController;
+use Magna\Seo\Http\Controllers\LlmsTxtController;
 use Magna\Seo\Http\Controllers\RedirectHintController;
 use Magna\Seo\Http\Controllers\RobotsController;
 use Magna\Seo\Http\Controllers\SitemapController;
@@ -13,6 +14,11 @@ use Magna\Seo\Http\Controllers\SitemapController;
 Route::get('/robots.txt', RobotsController::class)->name('seo.robots');
 
 Route::get('/sitemap.xml', [SitemapController::class, 'index'])->name('seo.sitemap.index');
+
+// A curated markdown map of the site for language models. Convention, not
+// standard — see LlmsTxtGenerator for what it does and does not do.
+Route::get('/llms.txt', [LlmsTxtController::class, 'index'])->name('seo.llms.index');
+Route::get('/llms-full.txt', [LlmsTxtController::class, 'full'])->name('seo.llms.full');
 
 // Paginated child sitemaps. Declared before the unsuffixed form so "-{digits}"
 // is read as a page number; a source handle may therefore not end in one, which

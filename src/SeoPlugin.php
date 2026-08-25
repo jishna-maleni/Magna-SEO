@@ -58,7 +58,7 @@ use Magna\Seo\Http\Middleware\HandleSeoRedirects;
 use Magna\Seo\Integrations\IndexNowQueue;
 use Magna\Seo\Jobs\RunSiteScanJob;
 use Magna\Seo\Listeners\PingIndexNow;
-use Magna\Seo\Listeners\PurgeSitemapCache;
+use Magna\Seo\Listeners\PurgeGeneratedFiles;
 use Magna\Seo\Media\SocialImageResolver;
 use Magna\Seo\Meta\IndexabilityPolicy;
 use Magna\Seo\Meta\MetaResolver;
@@ -129,7 +129,7 @@ class SeoPlugin extends Plugin implements DecoratesDeliveryResponse, ExtendsEntr
         // counts too: flipping a page to noindex must remove it from the sitemap,
         // not leave it advertised until the TTL lapses.
         foreach ([EntryCreated::class, EntryUpdated::class, EntryDeleted::class, EntryPublished::class, EntryUnpublished::class] as $event) {
-            $this->listen($event, PurgeSitemapCache::class);
+            $this->listen($event, PurgeGeneratedFiles::class);
         }
 
         // Global, not route-group, middleware: a URL with no matching route never
@@ -148,7 +148,7 @@ class SeoPlugin extends Plugin implements DecoratesDeliveryResponse, ExtendsEntr
         $this->scheduleScan();
 
         $purge = function (): void {
-            $this->app->make(SitemapGenerator::class)->purge();
+            $this->app->make(PurgeGeneratedFiles::class)->purge();
         };
 
         SeoMeta::saved($purge);

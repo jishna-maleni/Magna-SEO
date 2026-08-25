@@ -69,6 +69,38 @@ class SeoSettings extends Settings
     /** Emit noindex on non-production environments so staging never gets indexed. */
     public bool $noindex_non_production = true;
 
+    /**
+     * Publish /llms.txt — a curated markdown map of the site for language models.
+     * It is a convention read at inference time, not an indexing signal: whether
+     * an AI platform may use the site is decided by the crawler settings below.
+     */
+    public bool $llms_txt_enabled = true;
+
+    /** One-paragraph description of the site, emitted as the llms.txt summary. */
+    public string $llms_txt_summary = '';
+
+    /** Also publish /llms-full.txt, with each page's text inlined. */
+    public bool $llms_full_enabled = false;
+
+    /**
+     * Let AI crawlers collect pages for model training (GPTBot, ClaudeBot,
+     * Google-Extended, CCBot, …). Blocking costs no search traffic.
+     */
+    public bool $allow_ai_training = true;
+
+    /**
+     * Let AI search crawlers index the site (OAI-SearchBot, Claude-SearchBot,
+     * PerplexityBot). Blocking removes the site from AI-assistant answers.
+     */
+    public bool $allow_ai_search = true;
+
+    /**
+     * Let assistants fetch a page live when a person asks about that URL
+     * (ChatGPT-User, Claude-User, Perplexity-User). Blocking breaks the
+     * experience for someone who deliberately linked to you.
+     */
+    public bool $allow_ai_user_fetch = true;
+
     /** IndexNow key, hosted at /{key}.txt and echoed in submissions. Empty = not yet generated. */
     public string $indexnow_key = '';
 
