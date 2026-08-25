@@ -28,6 +28,19 @@ class SeoSettings extends Settings
     /** Default meta-description template. %%excerpt%% falls back to the subject's excerpt/body. */
     public string $default_description_template = '%%excerpt%%';
 
+    /**
+     * Per-content-type overrides of the defaults above, keyed by content type
+     * handle. A blog post and a documentation page rarely want the same title
+     * format, and forcing one on both means overriding it by hand on every page.
+     *
+     * Recognised keys per type: title_template, description_template,
+     * robots_index (false to keep a type out of the index entirely — useful for
+     * types that only exist to be embedded), schema_type.
+     *
+     * @var array<string, array<string, mixed>>
+     */
+    public array $type_defaults = [];
+
     /** Site identity for structured data: 'organization' or 'person'. */
     public string $knowledge_graph_type = 'organization';
 

@@ -53,6 +53,32 @@ final readonly class SeoSubject
     ) {}
 
     /**
+     * A copy with its indexability changed — used to apply a content type's
+     * blanket exclusion without the source having to know about it.
+     */
+    public function withIndexable(bool $indexable): self
+    {
+        return new self(
+            key: $this->key,
+            type: $this->type,
+            url: $this->url,
+            title: $this->title,
+            locale: $this->locale,
+            indexable: $indexable,
+            updatedAt: $this->updatedAt,
+            plainText: $this->plainText,
+            excerpt: $this->excerpt,
+            publishedAt: $this->publishedAt,
+            alternates: $this->alternates,
+            images: $this->images,
+            breadcrumbs: $this->breadcrumbs,
+            author: $this->author,
+            raw: $this->raw,
+            modelId: $this->modelId,
+        );
+    }
+
+    /**
      * The preferred social/preview image, if the source supplied any.
      */
     public function primaryImage(): ?SeoImage

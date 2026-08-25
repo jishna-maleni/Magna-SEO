@@ -34,7 +34,13 @@ final class MetaResolver
         $tokens = $this->tokens($subject, $settings);
 
         $title = $this->resolveTitle($subject, $override, $settings, $tokens);
-        $description = $this->resolveDescription($override, $settings, $tokens);
+        $description = $this->resolveDescription($subject, $override, $settings, $tokens);
+
+        // A content type can be excluded from the index wholesale — some types
+        // exist only to be embedded, and indexing each as a thin page hurts.
+        if (! TypeDefaults::isIndexable($subject, $settings)) {
+            $subject = $subject->withIndexable(false);
+        }
         $canonical = $this->resolveCanonical($subject, $override);
         $image = $subject->primaryImage();
 
@@ -100,9 +106,8 @@ final class MetaResolver
             return $overrideTitle;
         }
 
-        $template = $settings->default_title_template !== ''
-            ? $settings->default_title_template
-            : '%%title%%';
+        $typeTemplate = TypeDefaults::titleTemplate($subject, $settings);
+        $template = $typeTemplate !== '' ? $typeTemplate : '%%title%%';
 
         $rendered = $this->engine->render($template, $tokens);
 
@@ -116,14 +121,14 @@ final class MetaResolver
     /**
      * @param  array<string, string>  $tokens
      */
-    private function resolveDescription(?SeoMeta $override, SeoSettings $settings, array $tokens): ?string
+    private function resolveDescription(SeoSubject $subject, ?SeoMeta $override, SeoSettings $settings, array $tokens): ?string
     {
         $overrideDescription = $this->trimmed($override?->description);
         if ($overrideDescription !== null) {
             return $overrideDescription;
         }
 
-        $rendered = $this->engine->render($settings->default_description_template, $tokens);
+        $rendered = $this->engine->render(TypeDefaults::descriptionTemplate($subject, $settings), $tokens);
 
         return $rendered !== '' ? $rendered : null;
     }

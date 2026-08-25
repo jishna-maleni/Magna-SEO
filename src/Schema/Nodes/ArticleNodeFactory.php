@@ -6,6 +6,7 @@ namespace Magna\Seo\Schema\Nodes;
 
 use Magna\Seo\Contracts\SchemaNodeFactory;
 use Magna\Seo\Enums\SubjectType;
+use Magna\Seo\Meta\TypeDefaults;
 use Magna\Seo\Schema\SchemaContext;
 
 /**
@@ -18,7 +19,11 @@ final class ArticleNodeFactory implements SchemaNodeFactory
     public function make(SchemaContext $context): array
     {
         $subject = $context->subject;
-        $type = $this->schemaType($subject->type, $subject->raw['schema_type'] ?? null);
+
+        // A source may name the subtype per page; a site may name one for the
+        // whole content type. The page's own choice is the more specific one.
+        $requested = $subject->raw['schema_type'] ?? TypeDefaults::schemaType($subject, $context->settings);
+        $type = $this->schemaType($subject->type, $requested);
 
         if ($type === null) {
             return [];

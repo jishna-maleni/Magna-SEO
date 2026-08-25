@@ -64,6 +64,9 @@ final class EntryPayloadMapper
             excerpt: $excerpt,
             publishedAt: $this->dateFrom($payload, 'published_at'),
             images: $this->images($payload) ?: $this->imagesInBody($body),
+            // The content type lets per-type SEO defaults apply, and the body
+            // markup lets the structural checks run on entries too.
+            raw: ['content_type' => $contentType, 'html' => $body],
         );
     }
 

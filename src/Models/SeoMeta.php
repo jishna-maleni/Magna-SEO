@@ -34,6 +34,7 @@ use Magna\Seo\Support\SeoMetaRepository;
  * @property string|null $twitter_image_id
  * @property list<string>|null $focus_keywords
  * @property array<string, mixed>|null $schema_overrides
+ * @property bool $is_cornerstone
  * @property array<string, mixed>|null $analysis_cache
  * @property Carbon|null $analysis_computed_at
  */
@@ -60,6 +61,7 @@ final class SeoMeta extends Model
         'schema_overrides',
         'analysis_cache',
         'analysis_computed_at',
+        'is_cornerstone',
     ];
 
     /**
@@ -69,6 +71,7 @@ final class SeoMeta extends Model
     {
         return [
             'robots_index' => 'boolean',
+            'is_cornerstone' => 'boolean',
             'robots_follow' => 'boolean',
             'robots_advanced' => 'array',
             'focus_keywords' => 'array',

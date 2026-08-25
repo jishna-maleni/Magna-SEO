@@ -79,6 +79,13 @@ final class EntrySeoFields
                     Textarea::make('seo_og_description')->label('Social description')->rows(2)->dehydrated(false)->columnSpanFull(),
                     TextInput::make('seo_focus_keyword')->label('Focus keyword')->dehydrated(false)->columnSpanFull(),
 
+                    Toggle::make('seo_is_cornerstone')
+                        ->label('Cornerstone content')
+                        ->helperText('Mark the handful of pages this site most wants to rank. Other pages are then suggested to link here.')
+                        ->default(false)
+                        ->dehydrated(false)
+                        ->columnSpanFull(),
+
                     // Real performance for this exact URL, when the site has
                     // connected Search Console. Hidden entirely when it has not,
                     // rather than showing an empty widget nobody asked for.

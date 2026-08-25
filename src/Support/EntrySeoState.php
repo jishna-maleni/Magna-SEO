@@ -21,6 +21,7 @@ final class EntrySeoState
         'seo_title', 'seo_description', 'seo_canonical_url',
         'seo_robots_index', 'seo_robots_follow',
         'seo_og_title', 'seo_og_description', 'seo_twitter_card', 'seo_focus_keyword',
+        'seo_is_cornerstone',
     ];
 
     public function __construct(
@@ -48,6 +49,7 @@ final class EntrySeoState
                 'seo_og_description' => null,
                 'seo_twitter_card' => null,
                 'seo_focus_keyword' => null,
+                'seo_is_cornerstone' => false,
             ];
         }
 
@@ -63,6 +65,7 @@ final class EntrySeoState
             'seo_og_description' => $meta->og_description,
             'seo_twitter_card' => $meta->twitter_card,
             'seo_focus_keyword' => $keywords[0] ?? null,
+            'seo_is_cornerstone' => $meta->is_cornerstone,
         ];
     }
 
@@ -78,6 +81,7 @@ final class EntrySeoState
         $keyword = trim((string) ($state['seo_focus_keyword'] ?? ''));
         $index = (bool) ($state['seo_robots_index'] ?? true);
         $follow = (bool) ($state['seo_robots_follow'] ?? true);
+        $cornerstone = (bool) ($state['seo_is_cornerstone'] ?? false);
 
         $attributes = [
             'title' => $this->clean($state, 'seo_title'),
@@ -89,9 +93,10 @@ final class EntrySeoState
             'og_description' => $this->clean($state, 'seo_og_description'),
             'twitter_card' => $this->clean($state, 'seo_twitter_card'),
             'focus_keywords' => $keyword !== '' ? [$keyword] : null,
+            'is_cornerstone' => $cornerstone,
         ];
 
-        $isBlank = $index && $follow
+        $isBlank = $index && $follow && ! $cornerstone
             && $attributes['title'] === null
             && $attributes['description'] === null
             && $attributes['canonical_url'] === null
