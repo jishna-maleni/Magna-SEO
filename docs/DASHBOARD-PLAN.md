@@ -5,14 +5,33 @@
 > work. See the README for what the plugin does today.
 >
 > **One outstanding risk, and it is not code.** §2.2's `ExtendsEntryTable`
-> contract had to be added to the plugin SDK, whose source lives at
-> `C:/Users/jishn/Herd/magna-plugin-sdk` — a directory that is **not under version
-> control**. If that file is lost (a fresh SDK checkout, a `composer reinstall`
-> from a source copy predating it), every class implementing it becomes
-> unloadable and the admin panel fatals. `tests/Feature/SdkContractsTest.php`
-> turns that into a red test rather than a production outage, but the real fix is
-> putting the SDK directory under git. That is a decision about repository layout
-> and was deliberately left to a human.
+> contract had to be added to the plugin SDK. The local SDK at
+> `C:/Users/jishn/Herd/magna-plugin-sdk` is a **detached working copy**: it has
+> `.github/` and `.gitignore`, and its `composer.json` names
+> `https://github.com/Magna-CMS/Magna-Plugin-SDK` as its source — but the
+> directory has no `.git`, so the new contract exists only there and in this
+> repo's `vendor/`.
+>
+> Until it is published upstream, a fresh SDK checkout or a `composer reinstall`
+> will not have the interface, and **every class implementing it becomes
+> unloadable — which auto-disables the whole plugin**, silently. That is not
+> hypothetical; it happened once during development.
+> `tests/Feature/SdkContractsTest.php` turns it into a red test rather than a
+> vanished plugin, and `magna:plugin:doctor` now reports auto-disabled plugins.
+>
+> The fix is to re-attach this copy to its origin and push the contract:
+>
+> ```bash
+> cd C:/Users/jishn/Herd/magna-plugin-sdk
+> git init && git remote add origin https://github.com/Magna-CMS/Magna-Plugin-SDK.git
+> git fetch origin && git reset --mixed origin/main   # keeps local files, restores history
+> git add src/Contracts/ExtendsEntryTable.php && git commit && git push
+> ```
+>
+> Deliberately not run here: it needs credentials, a branch decision, and a look
+> at what else in the working copy has drifted from upstream. `git init` alone
+> would have been wrong — it would have laid a fresh, unrelated history over a
+> directory that already belongs to a published repository.
 
 Goal: match and beat Yoast on the things a site owner and an editor actually
 touch every day — a dashboard that tells you what to fix, and a live score beside
