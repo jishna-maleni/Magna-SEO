@@ -15,6 +15,7 @@ use Magna\Content\Events\EntryUnpublished;
 use Magna\Content\Events\EntryUpdated;
 use Magna\Contracts\DecoratesDeliveryResponse;
 use Magna\Contracts\ExtendsEntryForm;
+use Magna\Contracts\ExtendsEntryTable;
 use Magna\Contracts\RegistersAdminResources;
 use Magna\Contracts\RegistersCommands;
 use Magna\Contracts\RegistersSettingsPages;
@@ -51,6 +52,7 @@ use Magna\Seo\Commands\SeoScorecardCommand;
 use Magna\Seo\Contracts\SeoSubjectSource;
 use Magna\Seo\Delivery\DeliverySeoDecorator;
 use Magna\Seo\Delivery\EntryPayloadMapper;
+use Magna\Seo\Filament\EntrySeoColumns;
 use Magna\Seo\Filament\EntrySeoFields;
 use Magna\Seo\Filament\Pages\SeoContentPage;
 use Magna\Seo\Filament\Pages\SeoDashboardPage;
@@ -114,7 +116,7 @@ use Magna\Settings\UrlSettings;
  * delegates the delivery decoration to {@see DeliverySeoDecorator}, holding no
  * domain logic itself.
  */
-class SeoPlugin extends Plugin implements DecoratesDeliveryResponse, ExtendsEntryForm, RegistersAdminResources, RegistersCommands, RegistersSettingsPages
+class SeoPlugin extends Plugin implements DecoratesDeliveryResponse, ExtendsEntryForm, ExtendsEntryTable, RegistersAdminResources, RegistersCommands, RegistersSettingsPages
 {
     /**
      * Append the per-entity SEO panel to every content type's entry form.
@@ -124,6 +126,24 @@ class SeoPlugin extends Plugin implements DecoratesDeliveryResponse, ExtendsEntr
     public function entryFormExtensions(string $contentType): array
     {
         return EntrySeoFields::make();
+    }
+
+    /**
+     * SEO and readability traffic lights in the entry list.
+     *
+     * @return array<int, mixed>
+     */
+    public function entryTableColumns(string $contentType): array
+    {
+        return EntrySeoColumns::columns();
+    }
+
+    /**
+     * @return array<int, mixed>
+     */
+    public function entryTableFilters(string $contentType): array
+    {
+        return EntrySeoColumns::filters();
     }
 
     public function boot(): void
