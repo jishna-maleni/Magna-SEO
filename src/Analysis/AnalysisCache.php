@@ -46,6 +46,21 @@ final class AnalysisCache
 
         $existing = $this->meta->for($modelClass, $subject->modelId);
 
+        // A page with no body has nothing to score. Analysing it anyway returns
+        // a number built from checks that cannot fail on emptiness — an empty
+        // draft stored 38/100, which reads as "analysed and mediocre" rather
+        // than "not written yet", on every screen that shows it. The scan
+        // reports the real problem as thin content; a fabricated score would
+        // only disguise it.
+        if (trim($subject->plainText) === '') {
+            $this->meta->upsert($modelClass, $subject->modelId, [
+                'analysis_cache' => null,
+                'analysis_computed_at' => null,
+            ]);
+
+            return null;
+        }
+
         $report = $this->analyse($subject, $existing);
 
         // The exact shape the save path writes, deliberately. Two writers with

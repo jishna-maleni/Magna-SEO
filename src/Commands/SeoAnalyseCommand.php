@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Magna\Seo\Commands;
 
 use Illuminate\Console\Command;
+use Illuminate\Support\Str;
 use Magna\Seo\Analysis\AnalysisCache;
 use Magna\Seo\Analysis\AnalysisInput;
 use Magna\Seo\Analysis\AnalysisReport;
@@ -90,7 +91,16 @@ final class SeoAnalyseCommand extends Command
 
         usort($worst, static fn (array $a, array $b): int => $a['seo'] <=> $b['seo']);
 
-        $this->info("Scored {$count} page(s).");
+        $scored = count($worst);
+        $skipped = $count - $scored;
+
+        $this->info("Scored {$scored} of {$count} ".Str::plural('page', $count).'.');
+
+        if ($skipped > 0) {
+            // Empty pages are skipped rather than scored, so say so — a silent
+            // gap between "walked" and "scored" reads as a bug.
+            $this->line("  {$skipped} ".Str::plural('page', $skipped).' left unscored: no body text to analyse.');
+        }
 
         foreach (array_slice($worst, 0, 10) as $row) {
             $this->line("  {$row['seo']}/100  {$row['title']}");

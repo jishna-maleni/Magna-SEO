@@ -55,6 +55,23 @@ class SeoPanel extends Component
         unset($this->report);
     }
 
+    /**
+     * Whether there is anything worth scoring yet.
+     *
+     * A blank draft used to show 38/100 and 50/100 — numbers assembled almost
+     * entirely from checks that cannot fail on an empty page, presented with the
+     * same confidence as a real score. An author opening a new post was told
+     * their unwritten article was failing.
+     *
+     * Body text is the test rather than the title: every content, keyword,
+     * link, heading and readability check reads the body, so a title on its own
+     * scores nothing but absence.
+     */
+    public function hasContent(): bool
+    {
+        return $this->plainText() !== '';
+    }
+
     #[Computed(persist: false)]
     public function report(): AnalysisReport
     {

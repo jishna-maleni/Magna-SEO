@@ -162,6 +162,29 @@ final class AdminPageRenderTest extends PluginTestCase
             ->assertSee('Run the first scan');
     }
 
+    public function test_the_live_panel_scores_nothing_until_there_is_something_to_score(): void
+    {
+        // A brand-new post opened 38/100 and 50/100 before this — numbers made
+        // almost entirely of checks that cannot fail on an empty page. An
+        // author starting an article was told it was already failing.
+        // The placeholder keeps the "—/100" frame, so absence is asserted on the
+        // things only a real analysis produces: a band word and a check list.
+        Livewire::test(SeoPanel::class)
+            ->assertOk()
+            ->assertSee('Not analysed')
+            ->assertSee('Write something and the scores appear')
+            ->assertDontSee('to improve')
+            ->assertDontSee('All checks pass')
+            ->assertDontSee('How to fix');
+
+        // A title alone is still nothing to analyse: every content, keyword,
+        // link, heading and readability check reads the body.
+        Livewire::test(SeoPanel::class)
+            ->call('syncFromForm', ['title' => 'A title and nothing else'])
+            ->assertOk()
+            ->assertSee('Not analysed');
+    }
+
     public function test_the_live_editor_panel_renders_and_rescores(): void
     {
         Livewire::test(SeoPanel::class)

@@ -129,4 +129,30 @@ final class AnalysisCacheTest extends PluginTestCase
         $this->assertSame(2, $count);
         $this->assertSame(2, $seen);
     }
+
+    public function test_a_page_with_no_body_is_left_unscored(): void
+    {
+        // Analysing an empty page returns a number assembled from checks that
+        // cannot fail on emptiness. It stored 38/100, which reads as "analysed
+        // and mediocre" rather than "not written yet" on every screen that
+        // shows a score. The scan already reports thin content as the real
+        // problem; a fabricated score would only disguise it.
+        $empty = $this->subject('1', 'Started but not written', '');
+
+        $this->assertNull(app(AnalysisCache::class)->refresh($empty, User::class));
+        $this->assertNull(app(SeoMetaRepository::class)->for(User::class, '1')?->analysis_cache);
+    }
+
+    public function test_a_stored_score_is_cleared_when_a_page_is_emptied(): void
+    {
+        $cache = app(AnalysisCache::class);
+
+        $cache->refresh($this->subject('1', 'Full', str_repeat('Real body text here. ', 40)), User::class);
+        $this->assertIsArray(app(SeoMetaRepository::class)->for(User::class, '1')?->analysis_cache);
+
+        // Emptying a page must not leave its old score standing as though it
+        // still described the page.
+        $cache->refresh($this->subject('1', 'Full', ''), User::class);
+        $this->assertNull(app(SeoMetaRepository::class)->for(User::class, '1')?->analysis_cache);
+    }
 }

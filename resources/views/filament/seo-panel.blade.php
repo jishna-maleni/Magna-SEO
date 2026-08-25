@@ -11,7 +11,11 @@
 @php
     use Magna\Seo\Support\FixInstructions;
 
-    $categories = $this->categories();
+    $hasContent = $this->hasContent();
+
+    // Nothing is analysed until there is something to analyse, so the expensive
+    // half of this view is not built for a blank draft either.
+    $categories = $hasContent ? $this->categories() : [];
 
     $ring = fn (string $band): string => match ($band) {
         'bad' => 'text-danger-600 dark:text-danger-400',
@@ -27,7 +31,7 @@
 
     $rank = ['bad' => 0, 'ok' => 1, 'good' => 2];
 
-    $prominent = $this->prominentWords();
+    $prominent = $hasContent ? $this->prominentWords() : [];
 @endphp
 
 <div
@@ -35,6 +39,34 @@
     x-data
     x-on:seo-content-changed.window="$wire.syncFromForm($event.detail)"
 >
+    @unless ($hasContent)
+        {{-- The same two cards, greyed. An empty box that later jumps into
+             existence is more disorienting than a placeholder in the place the
+             score will occupy. --}}
+        <div class="grid grid-cols-2 gap-3">
+            @foreach (['SEO', 'Readability'] as $label)
+                <div class="rounded-xl border border-dashed border-gray-200 p-4 text-center dark:border-gray-700">
+                    <div class="text-xs font-medium text-gray-500 dark:text-gray-400">{{ $label }}</div>
+
+                    <div class="mt-1 text-3xl font-bold tabular-nums text-gray-300 dark:text-gray-600">
+                        —<span class="text-sm font-medium text-gray-400">/100</span>
+                    </div>
+
+                    <div class="mt-1 inline-flex items-center gap-1.5 text-xs font-medium text-gray-400">
+                        <span class="h-2 w-2 rounded-full bg-gray-300 dark:bg-gray-600"></span>
+                        Not analysed
+                    </div>
+                </div>
+            @endforeach
+        </div>
+
+        <p class="max-w-prose text-xs text-gray-500 dark:text-gray-400">
+            Write something and the scores appear. Grading an empty page would mean
+            marking down an article nobody has started.
+        </p>
+    @endunless
+
+    @if ($hasContent)
     <div class="grid grid-cols-2 gap-3">
         @foreach ($categories as $category)
             <div class="rounded-xl border border-gray-200 p-4 text-center dark:border-gray-700">
@@ -117,4 +149,5 @@
             </ul>
         </div>
     @endforeach
+    @endif
 </div>
