@@ -15,6 +15,8 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property int $url_count
  * @property int $issue_count
+ * @property int|null $score
+ * @property array<string, int>|null $check_stats
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
@@ -23,7 +25,37 @@ final class SeoScan extends Model
     protected $table = 'seo_scans';
 
     /** @var list<string> */
-    protected $fillable = ['url_count', 'issue_count'];
+    protected $fillable = ['url_count', 'issue_count', 'score', 'check_stats'];
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return ['check_stats' => 'array'];
+    }
+
+    /**
+     * How many subjects passed a given check, as a percentage.
+     *
+     * Only meaningful for checks that run once per page. Site-level checks
+     * (robots.txt, redirect rules) have no denominator and return null rather
+     * than a misleading 100%.
+     */
+    public function passRateFor(string $check): ?int
+    {
+        if ($this->url_count < 1) {
+            return null;
+        }
+
+        $failed = $this->check_stats[$check] ?? null;
+
+        if ($failed === null) {
+            return null;
+        }
+
+        return (int) round((1 - min($failed, $this->url_count) / $this->url_count) * 100);
+    }
 
     /**
      * @return HasMany<SeoScanIssue, $this>

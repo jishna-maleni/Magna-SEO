@@ -10,6 +10,8 @@ use Magna\Seo\Contracts\ScanCheck;
 use Magna\Seo\Models\SeoScan;
 use Magna\Seo\Models\SeoScanIssue;
 use Magna\Seo\Registry\SeoSourceRegistry;
+use Magna\Seo\Scorecard\Scorecard;
+use Magna\Seo\Scorecard\ScorecardResult;
 use Throwable;
 
 /**
@@ -27,6 +29,7 @@ final class SiteScanner
         private readonly SeoSourceRegistry $registry,
         private readonly array $checks,
         private readonly ?ScanReporter $reporter = null,
+        private readonly ?Scorecard $scorecard = null,
     ) {}
 
     public function scan(): SeoScan
@@ -44,6 +47,8 @@ final class SiteScanner
             $scan = SeoScan::create([
                 'url_count' => count($subjects),
                 'issue_count' => count($issues),
+                'score' => $this->scoreNow(),
+                'check_stats' => $this->failuresPerCheck($issues),
             ]);
 
             if ($issues !== []) {
@@ -58,6 +63,55 @@ final class SiteScanner
         $this->reporter?->report($scan);
 
         return $scan;
+    }
+
+    /**
+     * The scorecard result, recorded alongside the scan so a trend line can be
+     * drawn later. A scorecard failure must not fail the scan.
+     */
+    private function scoreNow(): ?int
+    {
+        if ($this->scorecard === null) {
+            return null;
+        }
+
+        try {
+            $report = $this->scorecard->run();
+            $total = count($report->results);
+
+            if ($total === 0) {
+                return null;
+            }
+
+            $passed = count(array_filter($report->results, static fn (ScorecardResult $r): bool => $r->passed));
+
+            return (int) round($passed / $total * 100);
+        } catch (Throwable $e) {
+            Log::warning('SEO scan: the scorecard could not be recorded.', ['exception' => $e->getMessage()]);
+
+            return null;
+        }
+    }
+
+    /**
+     * How many distinct pages each check failed on.
+     *
+     * Counted per subject, not per issue: a check that reports the same page
+     * twice must not make that page look like two failures when the dashboard
+     * turns this into a pass rate.
+     *
+     * @param  list<ScanIssue>  $issues
+     * @return array<string, int>
+     */
+    private function failuresPerCheck(array $issues): array
+    {
+        $seen = [];
+
+        foreach ($issues as $issue) {
+            $seen[$issue->check][$issue->subjectKey] = true;
+        }
+
+        return array_map('count', $seen);
     }
 
     /**

@@ -120,6 +120,190 @@ final class SearchConsole
     }
 
     /**
+     * Site-wide totals for the trailing window, plus the same window immediately
+     * before it, so a change can be shown rather than a bare number. A number
+     * with no direction tells a site owner nothing about whether to act.
+     *
+     * @return array{clicks: int, impressions: int, ctr: float, position: float, previous: array{clicks: int, impressions: int, ctr: float, position: float}}|null
+     */
+    public function siteTotals(int $days = 28): ?array
+    {
+        $current = $this->totalsBetween(now()->subDays($days), now(), $days);
+        $previous = $this->totalsBetween(now()->subDays($days * 2), now()->subDays($days + 1), $days);
+
+        if ($current === null) {
+            return null;
+        }
+
+        return [...$current, 'previous' => $previous ?? ['clicks' => 0, 'impressions' => 0, 'ctr' => 0.0, 'position' => 0.0]];
+    }
+
+    /**
+     * Daily rows for the trend chart.
+     *
+     * @return list<array{date: string, clicks: int, impressions: int}>|null
+     */
+    public function dailySeries(int $days = 28): ?array
+    {
+        $rows = $this->query([
+            'startDate' => now()->subDays($days)->toDateString(),
+            'endDate' => now()->toDateString(),
+            'dimensions' => ['date'],
+            'rowLimit' => max($days, 1),
+        ], 'daily:'.$days);
+
+        if ($rows === null) {
+            return null;
+        }
+
+        $series = [];
+        foreach ($rows as $row) {
+            $series[] = [
+                'date' => (string) ($row['keys'][0] ?? ''),
+                'clicks' => (int) ($row['clicks'] ?? 0),
+                'impressions' => (int) ($row['impressions'] ?? 0),
+            ];
+        }
+
+        return $series;
+    }
+
+    /**
+     * The queries the site actually appears for, with their movement since the
+     * previous window.
+     *
+     * Note what is deliberately absent: search volume. Search Console reports
+     * how this site performs, not how large a market is, and no free source
+     * gives the latter. Impressions is the honest figure — it is real data about
+     * this site rather than somebody's estimate of a market.
+     *
+     * @return list<array{query: string, clicks: int, impressions: int, position: float, change: float|null}>|null
+     */
+    public function topQueries(int $days = 28, int $limit = 20): ?array
+    {
+        $rows = $this->query([
+            'startDate' => now()->subDays($days)->toDateString(),
+            'endDate' => now()->toDateString(),
+            'dimensions' => ['query'],
+            'rowLimit' => $limit,
+        ], 'queries:'.$days.':'.$limit);
+
+        if ($rows === null) {
+            return null;
+        }
+
+        $before = [];
+        foreach ($this->query([
+            'startDate' => now()->subDays($days * 2)->toDateString(),
+            'endDate' => now()->subDays($days + 1)->toDateString(),
+            'dimensions' => ['query'],
+            'rowLimit' => 500,
+        ], 'queries-previous:'.$days) ?? [] as $row) {
+            $before[(string) ($row['keys'][0] ?? '')] = (float) ($row['position'] ?? 0);
+        }
+
+        $queries = [];
+        foreach ($rows as $row) {
+            $term = (string) ($row['keys'][0] ?? '');
+            $position = (float) ($row['position'] ?? 0);
+            $was = $before[$term] ?? null;
+
+            $queries[] = [
+                'query' => $term,
+                'clicks' => (int) ($row['clicks'] ?? 0),
+                'impressions' => (int) ($row['impressions'] ?? 0),
+                'position' => $position,
+                // Positive means it moved up the page: position 8 to position 3
+                // is an improvement of 5, even though the number went down.
+                'change' => $was === null ? null : round($was - $position, 1),
+            ];
+        }
+
+        return $queries;
+    }
+
+    /**
+     * @return array{clicks: int, impressions: int, ctr: float, position: float}|null
+     */
+    private function totalsBetween(mixed $start, mixed $end, int $days): ?array
+    {
+        $rows = $this->query([
+            'startDate' => $start->toDateString(),
+            'endDate' => $end->toDateString(),
+            'rowLimit' => 1,
+        ], 'totals:'.$start->toDateString().':'.$days);
+
+        if ($rows === null) {
+            return null;
+        }
+
+        $row = $rows[0] ?? [];
+
+        return [
+            'clicks' => (int) ($row['clicks'] ?? 0),
+            'impressions' => (int) ($row['impressions'] ?? 0),
+            'ctr' => (float) ($row['ctr'] ?? 0),
+            'position' => (float) ($row['position'] ?? 0),
+        ];
+    }
+
+    /**
+     * One Search Analytics call, cached. Returns null when the integration is
+     * unconfigured or unavailable — every caller degrades to "no data" rather
+     * than failing a page.
+     *
+     * @param  array<string, mixed>  $body
+     * @return list<array<string, mixed>>|null
+     */
+    private function query(array $body, string $cacheKey): ?array
+    {
+        if (! $this->isConfigured()) {
+            return null;
+        }
+
+        $key = 'seo:gsc:'.hash('sha256', $cacheKey);
+        $cached = Cache::get($key);
+
+        if (is_array($cached)) {
+            /** @var list<array<string, mixed>> $cached */
+            return $cached;
+        }
+
+        $token = $this->accessToken();
+
+        if ($token === null) {
+            return null;
+        }
+
+        $site = rawurlencode(SeoSettings::get()->search_console_site);
+
+        try {
+            $response = Http::withToken($token)
+                ->timeout(15)
+                ->acceptJson()
+                ->post(self::API_HOST."/webmasters/v3/sites/{$site}/searchAnalytics/query", $body);
+        } catch (Throwable $e) {
+            Log::warning('Search Console query failed.', ['exception' => $e->getMessage()]);
+
+            return null;
+        }
+
+        if (! $response->successful()) {
+            Log::warning('Search Console query rejected.', ['status' => $response->status()]);
+
+            return null;
+        }
+
+        $rows = $response->json('rows');
+        $rows = is_array($rows) ? array_values($rows) : [];
+
+        /** @var list<array<string, mixed>> $rows */
+        Cache::put($key, $rows, $this->metricsTtl);
+
+        return $rows;
+    }
+
+    /**
      * Exchange the stored refresh token for an access token, cached until shortly
      * before it expires. A revoked token surfaces here as a failure, and every
      * caller degrades rather than throwing.
