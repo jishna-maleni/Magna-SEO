@@ -1,0 +1,89 @@
+{{--
+    Live SEO panel.
+
+    Two scores, each with a colour AND a word: a coloured ring on its own is
+    unreadable to the roughly one man in twelve with a colour-vision deficiency,
+    and unreadable is not a design choice.
+
+    Failing checks sort to the top of each list, because an author scanning this
+    panel is looking for what to fix, not for confirmation of what already works.
+--}}
+@php
+    $categories = $this->categories();
+
+    $ring = fn (string $band): string => match ($band) {
+        'bad' => 'text-danger-600 dark:text-danger-400',
+        'ok' => 'text-warning-600 dark:text-warning-400',
+        default => 'text-success-600 dark:text-success-400',
+    };
+
+    $dot = fn (string $status): string => match ($status) {
+        'bad' => 'bg-danger-500',
+        'ok' => 'bg-warning-500',
+        default => 'bg-success-500',
+    };
+
+    $rank = ['bad' => 0, 'ok' => 1, 'good' => 2];
+@endphp
+
+<div
+    class="space-y-5"
+    x-data
+    x-on:seo-content-changed.window="$wire.syncFromForm($event.detail)"
+>
+    <div class="grid grid-cols-2 gap-3">
+        @foreach ($categories as $category)
+            <div class="rounded-xl border border-gray-200 p-4 text-center dark:border-gray-700">
+                <div class="text-xs font-medium text-gray-500 dark:text-gray-400">{{ $category['label'] }}</div>
+
+                <div class="mt-1 text-3xl font-bold tabular-nums {{ $ring($category['band']) }}">
+                    {{ $category['score'] }}<span class="text-sm font-medium text-gray-400">/100</span>
+                </div>
+
+                <div class="mt-1 inline-flex items-center gap-1.5 text-xs font-medium {{ $ring($category['band']) }}">
+                    <span class="h-2 w-2 rounded-full {{ $dot($category['band']) }}"></span>
+                    {{ $category['bandLabel'] }}
+                </div>
+            </div>
+        @endforeach
+    </div>
+
+    @foreach ($categories as $key => $category)
+        @php
+            $results = collect($category['results'])
+                ->sortBy(fn ($result) => $rank[$result->status->value] ?? 3)
+                ->values();
+            $failing = $results->where(fn ($result) => $result->status->value !== 'good')->count();
+        @endphp
+
+        <div>
+            <div class="flex items-baseline justify-between">
+                <h4 class="text-sm font-semibold text-gray-950 dark:text-white">{{ $category['label'] }}</h4>
+                <span class="text-xs text-gray-400">
+                    {{ $failing === 0 ? 'All checks pass' : $failing.' to improve' }}
+                </span>
+            </div>
+
+            <ul class="mt-2 space-y-2">
+                @foreach ($results as $result)
+                    @php($fix = \Magna\Seo\Support\FixInstructions::for($result->check))
+
+                    <li class="flex gap-2 text-xs">
+                        <span class="mt-1 h-2 w-2 shrink-0 rounded-full {{ $dot($result->status->value) }}"></span>
+
+                        <div class="min-w-0">
+                            <p class="text-gray-700 dark:text-gray-200">{{ $result->message }}</p>
+
+                            @if ($fix && $result->status->value !== 'good')
+                                <details class="mt-0.5">
+                                    <summary class="cursor-pointer text-primary-600 dark:text-primary-400">How to fix</summary>
+                                    <p class="mt-1 text-gray-500 dark:text-gray-400">{{ $fix }}</p>
+                                </details>
+                            @endif
+                        </div>
+                    </li>
+                @endforeach
+            </ul>
+        </div>
+    @endforeach
+</div>

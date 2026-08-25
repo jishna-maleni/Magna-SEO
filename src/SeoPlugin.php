@@ -7,6 +7,7 @@ namespace Magna\Seo;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Illuminate\Support\Facades\Schedule;
+use Livewire\Livewire;
 use Magna\Content\Events\EntryCreated;
 use Magna\Content\Events\EntryDeleted;
 use Magna\Content\Events\EntryPublished;
@@ -55,6 +56,7 @@ use Magna\Seo\Filament\Pages\SeoHealthPage;
 use Magna\Seo\Filament\Pages\SeoSettingsPage;
 use Magna\Seo\Filament\Resources\SeoNotFoundResource;
 use Magna\Seo\Filament\Resources\SeoRedirectResource;
+use Magna\Seo\Filament\SeoPanel;
 use Magna\Seo\Http\Middleware\HandleSeoRedirects;
 use Magna\Seo\Integrations\IndexNowQueue;
 use Magna\Seo\Jobs\RunSiteScanJob;
@@ -124,6 +126,10 @@ class SeoPlugin extends Plugin implements DecoratesDeliveryResponse, ExtendsEntr
     public function boot(): void
     {
         $this->loadViewsFrom('resources/views', 'seo');
+
+        // Livewire discovers components in the application, not in plugins, so
+        // the live SEO panel registers itself by name.
+        Livewire::component('magna-seo-panel', SeoPanel::class);
 
         // SEO owns its own public URLs (robots.txt, sitemaps), registered so they
         // win over any renderer plugin's catch-all and work with no renderer.

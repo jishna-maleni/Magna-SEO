@@ -7,6 +7,7 @@ namespace Magna\Seo\Filament;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Schemas\Components\Livewire;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\Utilities\Get;
@@ -40,7 +41,13 @@ final class EntrySeoFields
                 ->collapsed()
                 ->columns(2)
                 ->schema([
+                    // Live scores first: an author opening this panel wants to
+                    // know where they stand before they read a single field.
+                    Livewire::make(SeoPanel::class)->columnSpanFull(),
+                    View::make('seo::filament.analysis-bridge')->columnSpanFull(),
+
                     View::make('seo::filament.serp-preview')->columnSpanFull(),
+                    View::make('seo::filament.social-preview')->columnSpanFull(),
 
                     TextInput::make('seo_title')
                         ->label('SEO title')

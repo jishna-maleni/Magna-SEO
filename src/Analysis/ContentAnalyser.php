@@ -26,23 +26,20 @@ final class ContentAnalyser
             $results[] = $check->analyse($input);
         }
 
-        return new AnalysisReport($this->score($results), $results);
+        return AnalysisReport::fromResults($results);
     }
 
     /**
-     * @param  list<AnalysisResult>  $results
+     * The check identifiers this analyser runs, so callers (and tests) can see
+     * the shipped set without instantiating every check.
+     *
+     * @return list<string>
      */
-    private function score(array $results): int
+    public function checkIds(AnalysisInput $probe): array
     {
-        if ($results === []) {
-            return 0;
-        }
-
-        $sum = 0.0;
-        foreach ($results as $result) {
-            $sum += $result->status->weight();
-        }
-
-        return (int) round($sum / count($results) * 100);
+        return array_map(
+            static fn (AnalysisCheck $check): string => $check->analyse($probe)->check,
+            $this->checks,
+        );
     }
 }

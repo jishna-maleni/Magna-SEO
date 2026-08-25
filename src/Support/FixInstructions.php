@@ -62,7 +62,7 @@ final class FixInstructions
 
         'keyword-in-slug' => 'Put the focus keyword in the URL slug. Change it before publishing — changing a slug afterwards means setting up a redirect and losing some accumulated value.',
 
-        'keyword-in-first-paragraph' => 'Mention the focus keyword in the opening paragraph, so both a reader and a crawler can confirm within a sentence that they are in the right place.',
+        'keyword-in-opening' => 'Mention the focus keyword in the opening paragraph, so both a reader and a crawler can confirm within a sentence that they are in the right place.',
 
         'keyword-in-heading' => 'Use the focus keyword in the H1, and in a subheading where it fits. Do not force it into every heading — that reads as spam to a person and to a ranking system.',
 

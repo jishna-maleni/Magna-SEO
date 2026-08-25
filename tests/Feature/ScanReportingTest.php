@@ -193,7 +193,7 @@ final class ScanReportingTest extends PluginTestCase
             'orphan-page', 'missing-image-alt', 'heavy-page', 'redirect-chain',
             'redirect-loop', 'sitemap-redirect', 'schema-invalid', 'robots-sitemap-conflict',
             'keyword-in-title', 'keyword-in-description', 'keyword-in-slug',
-            'keyword-in-first-paragraph', 'keyword-in-heading', 'keyword-density',
+            'keyword-in-opening', 'keyword-in-heading', 'keyword-density',
             'content-length', 'title-length', 'description-length', 'heading-structure',
             'links', 'image-alt', 'paragraph-length', 'sentence-length', 'passive-voice',
             'transition-words', 'reading-ease', 'page-weight',
