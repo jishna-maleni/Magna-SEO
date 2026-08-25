@@ -1,5 +1,10 @@
 <x-filament-panels::page>
-    @php($data = $this->summaryData())
+    @php
+        // Block form throughout this file, never the inline directive: an inline
+        // opener placed before a later block makes Blade pair it with that
+        // block's closing tag and swallow everything between as raw PHP.
+        $data = $this->summaryData();
+    @endphp
 
     @if ($data['scan'] === null)
         <div class="rounded-xl border border-dashed p-8 text-center text-sm text-gray-500 dark:border-gray-700">
@@ -51,7 +56,9 @@
                                         <div class="text-xs text-gray-400">{{ $issue->url }}</div>
                                     @endif
 
-                                    @php($fix = \Magna\Seo\Support\FixInstructions::for($issue->check))
+                                    @php
+                                        $fix = \Magna\Seo\Support\FixInstructions::for($issue->check);
+                                    @endphp
 
                                     @if ($fix)
                                         <details class="mt-1">
@@ -63,7 +70,9 @@
                                     @endif
                                 </td>
                                 <td class="px-4 py-2 whitespace-nowrap">
-                                    @php($fix = $this->fixLink($issue))
+                                    @php
+                                        $fix = $this->fixLink($issue);
+                                    @endphp
 
                                     @if ($fix)
                                         <a href="{{ $fix['url'] }}"
@@ -87,7 +96,9 @@
         @endif
     @endif
 
-    @php($coverage = $this->keywordCoverage())
+    @php
+        $coverage = $this->keywordCoverage();
+    @endphp
 
     @if ($coverage['total'] > 0)
         <div class="mt-8">

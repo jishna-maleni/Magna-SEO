@@ -92,9 +92,10 @@
             <ul class="mt-2 space-y-2">
                 @foreach ($results as $result)
                     @php
-                        // Block form, not @php(...): Blade's inline directive
-                        // mis-parses a call whose argument itself contains
-                        // parentheses, and silently emits unbalanced PHP.
+                        // Block form throughout this file, never the inline
+                        // directive: an inline opener placed before a later
+                        // block makes Blade pair it with that block's closing
+                        // tag and swallow everything between as raw PHP.
                         $fix = FixInstructions::for($result->check);
                     @endphp
 
