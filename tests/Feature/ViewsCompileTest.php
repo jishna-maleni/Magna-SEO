@@ -93,6 +93,41 @@ final class ViewsCompileTest extends PluginTestCase
         }
     }
 
+    public function test_no_alpine_attribute_contains_an_unescaped_quote(): void
+    {
+        // A double quote inside a double-quoted x-data ends the attribute, and
+        // the rest of the component's JavaScript is then rendered as visible
+        // text on the page. It compiles, it lints, and it looks like the view
+        // exploded. It has happened once, in serp-preview, from a quoted word
+        // inside a code comment.
+        foreach ($this->views() as $view) {
+            $source = (string) file_get_contents($view);
+
+            preg_match_all('/\sx-data="/', $source, $opens, PREG_OFFSET_CAPTURE);
+
+            foreach ($opens[0] as [$match, $offset]) {
+                $start = $offset + strlen($match);
+                $end = strpos($source, '"', $start);
+
+                $this->assertNotFalse($end, basename($view).' has an unterminated x-data attribute.');
+
+                // The attribute must run to the closing brace of its object
+                // literal, so its braces balance. A stray quote ends it early,
+                // mid-object, leaving more `{` than `}` — which is the signal,
+                // because the truncated part always contains unclosed blocks.
+                $body = substr($source, $start, $end - $start);
+
+                $this->assertSame(
+                    substr_count($body, '{'),
+                    substr_count($body, '}'),
+                    basename($view).' closes its x-data attribute before the component ends — there is an '
+                    .'unescaped double quote inside it, and everything after it will render as page text. '
+                    .'Use single quotes inside x-data.',
+                );
+            }
+        }
+    }
+
     /**
      * Lint compiled Blade.
      *

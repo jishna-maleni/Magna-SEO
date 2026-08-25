@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Magna\Seo;
 
+use Filament\Support\Facades\FilamentView;
+use Filament\View\PanelsRenderHook;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Illuminate\Support\Facades\Schedule;
@@ -154,6 +156,8 @@ class SeoPlugin extends Plugin implements DecoratesDeliveryResponse, ExtendsEntr
         // the live SEO panel registers itself by name.
         Livewire::component('magna-seo-panel', SeoPanel::class);
 
+        $this->registerAdminStyles();
+
         // SEO owns its own public URLs (robots.txt, sitemaps), registered so they
         // win over any renderer plugin's catch-all and work with no renderer.
         $this->loadRoutesFrom('routes/web.php', 'web');
@@ -211,6 +215,47 @@ class SeoPlugin extends Plugin implements DecoratesDeliveryResponse, ExtendsEntr
     }
 
     /** @return list<class-string> */
+    /**
+     * Inline the plugin's own stylesheet into the admin panel.
+     *
+     * A Tailwind build only emits the classes it can see, and the host scans its
+     * own source — not an installed plugin's views. On a distributed Magna there
+     * is no npm and no way to re-run that build, so classes the core app happens
+     * not to use are simply missing and the view renders unstyled, silently.
+     *
+     * The cascade layer matters as much as the rules. Unlayered CSS outranks
+     * layered CSS whatever the order, so an unlayered sheet here beat every
+     * `dark:` variant the host does ship and painted the content list's titles
+     * near-black on a near-black panel. Declaring them in `components` — a layer
+     * the host already opens before `utilities` — makes them a true fallback:
+     * they apply where nothing else does, and lose wherever the host has an
+     * opinion. Naming `utilities` instead would not work, and creating the layer
+     * early is worse still: a layer takes the position it is first named at, so
+     * doing this in HEAD_START pushed all of Tailwind's utilities below its own
+     * reset and stripped the styling from every page in the panel.
+     *
+     * Inlining rather than publishing an asset is deliberate: a published file
+     * needs `filament:assets` re-run after every update, and an install that
+     * forgets loses its styling with no error. A few kilobytes in <head> cannot
+     * be forgotten, cannot 404, and needs no build step. It is read once per
+     * process, not once per request.
+     */
+    private function registerAdminStyles(): void
+    {
+        $path = __DIR__.'/../resources/css/seo.css';
+
+        if (! is_file($path)) {
+            return;
+        }
+
+        $css = (string) file_get_contents($path);
+
+        FilamentView::registerRenderHook(
+            PanelsRenderHook::HEAD_END,
+            static fn (): string => '<style data-magna-seo>'.$css.'</style>',
+        );
+    }
+
     public function settingsPages(): array
     {
         return [

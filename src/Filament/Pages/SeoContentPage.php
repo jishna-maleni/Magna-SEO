@@ -7,6 +7,7 @@ namespace Magna\Seo\Filament\Pages;
 use BackedEnum;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Livewire\Attributes\Url;
 use Magna\Seo\Dashboard\ContentOverview;
 use UnitEnum;
 
@@ -33,8 +34,15 @@ class SeoContentPage extends Page
 
     protected string $view = 'seo::filament.seo-content';
 
+    /**
+     * Bound to the query string so other screens can deep-link here already
+     * filtered — the dashboard's "Fix these" buttons rely on it, and a filter
+     * that survives a reload is worth having regardless.
+     */
+    #[Url]
     public string $filter = ContentOverview::FILTER_ALL;
 
+    #[Url]
     public string $search = '';
 
     /** @var array<string, array{title?: string, description?: string}> */

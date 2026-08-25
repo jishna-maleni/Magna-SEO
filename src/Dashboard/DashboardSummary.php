@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Magna\Seo\Dashboard;
 
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Magna\Seo\Integrations\SearchConsole;
 use Magna\Seo\Models\SeoNotFound;
 use Magna\Seo\Models\SeoScan;
@@ -192,5 +194,56 @@ final class DashboardSummary
     public function severityLabel(Severity $severity): string
     {
         return ucfirst($severity->value);
+    }
+
+    /**
+     * Whether queued work is actually being carried out.
+     *
+     * This exists because of a specific, silent failure: the dashboard used to
+     * queue its scan and report success, so on any install without a running
+     * worker the button did nothing at all — forever, with no error. Rather than
+     * assume a worker, ask.
+     *
+     * Proof of absence is the only reliable signal available: jobs sitting in the
+     * table long past their dispatch mean nobody is draining it. An empty table
+     * proves nothing either way, so it is treated as healthy.
+     *
+     * @return array{driver: string, pending: int, stalledMinutes: int|null, healthy: bool}
+     */
+    public function queueHealth(): array
+    {
+        $driver = (string) config('queue.default');
+
+        // Sync runs inline on dispatch, so there is nothing to drain.
+        if ($driver === 'sync') {
+            return ['driver' => $driver, 'pending' => 0, 'stalledMinutes' => null, 'healthy' => true];
+        }
+
+        if ($driver !== 'database' || ! Schema::hasTable('jobs')) {
+            // Redis, SQS and friends keep their depth elsewhere. Reading it would
+            // mean a live connection on every dashboard render, which this page
+            // does not do; claiming they are broken would be worse than silence.
+            return ['driver' => $driver, 'pending' => 0, 'stalledMinutes' => null, 'healthy' => true];
+        }
+
+        $pending = (int) DB::table('jobs')->count();
+        $oldest = DB::table('jobs')->min('created_at');
+
+        $minutes = $oldest === null ? null : (int) floor((time() - (int) $oldest) / 60);
+
+        return [
+            'driver' => $driver,
+            'pending' => $pending,
+            'stalledMinutes' => $minutes,
+            // Ten minutes: long enough that a slow job or a worker restart does
+            // not raise a false alarm, short enough to catch a real outage the
+            // same working day.
+            'healthy' => $minutes === null || $minutes < 10,
+        ];
+    }
+
+    public function queueIsProcessing(): bool
+    {
+        return $this->queueHealth()['healthy'];
     }
 }

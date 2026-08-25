@@ -19,6 +19,9 @@
     $healthUrl = PanelUrl::for(SeoHealthPage::class);
     $setupUrl = PanelUrl::for(SeoSetupPage::class);
     $setup = $this->setup();
+    $queue = $this->queue();
+    $byPage = $this->issuesByPage();
+    $fixRoute = app(\Magna\Seo\Support\FixRoute::class);
     $health = $data['health'];
     $issues = $data['issues'];
     $search = $data['search'];
@@ -49,6 +52,12 @@
          install cannot be judged by the numbers below it. --}}
     @if ($setup)
         @include('seo::filament.partials.setup-banner', ['setup' => $setup, 'setupUrl' => $setupUrl])
+    @endif
+
+    {{-- A stalled queue silently freezes scheduled scans and every integration,
+         while the numbers below carry on looking current. Worth interrupting. --}}
+    @if ($queue)
+        @include('seo::filament.partials.queue-warning', ['queue' => $queue])
     @endif
 
     {{-- KPI row --}}
@@ -111,7 +120,8 @@
                 {{ $issues['error'] }}
             </div>
             <div class="mt-1 text-xs text-gray-400">
-                {{ $issues['warning'] }} warnings · {{ $data['notFound'] }} dead URLs being hit
+                {{ $issues['warning'] }} {{ Str::plural('warning', $issues['warning']) }}
+                · {{ $data['notFound'] }} dead {{ Str::plural('URL', $data['notFound']) }} being hit
             </div>
         </div>
     </div>
@@ -123,27 +133,55 @@
         <div class="mt-6 rounded-2xl border border-primary-200 bg-primary-50 p-5 dark:border-primary-500/20 dark:bg-primary-500/10">
             <div class="text-xs font-semibold uppercase tracking-wide text-primary-700 dark:text-primary-300">Start here</div>
             <p class="mt-1 text-sm font-medium text-gray-950 dark:text-white">
-                {{ $issues['topCheck']['label'] }} — {{ $issues['topCheck']['count'] }} page(s) affected
+                {{ $issues['topCheck']['label'] }} —
+                {{ $issues['topCheck']['count'] }} {{ Str::plural('page', $issues['topCheck']['count']) }} affected
             </p>
             @if ($issues['topCheck']['fix'])
                 <p class="mt-1 max-w-prose text-sm text-gray-600 dark:text-gray-300">{{ $issues['topCheck']['fix'] }}</p>
             @endif
-            @if ($healthUrl)
-                <a href="{{ $healthUrl }}"
-                   class="mt-2 inline-block text-sm font-medium text-primary-700 hover:underline dark:text-primary-300">
-                    See the affected pages
-                </a>
-            @endif
+            @php $topFix = $fixRoute->for($issues['topCheck']['check']); @endphp
+
+            <div class="mt-3 flex flex-wrap items-center gap-3">
+                {{-- The primary action goes where the problem can be cleared in
+                     bulk. Reading about a fix is not fixing it. --}}
+                @if ($topFix)
+                    <a href="{{ $topFix['url'] }}"
+                       class="rounded-lg bg-primary-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-primary-500">
+                        {{ $topFix['label'] }} ({{ $issues['topCheck']['count'] }})
+                    </a>
+                @endif
+
+                @if ($healthUrl)
+                    <a href="{{ $healthUrl }}"
+                       class="text-sm font-medium text-primary-700 hover:underline dark:text-primary-300">
+                        See the affected pages
+                    </a>
+                @endif
+            </div>
         </div>
     @endif
 
-    {{-- Findings, in full. Previously its own sidebar entry; the summary above
-         answers "how am I doing", and this answers "what exactly is wrong". --}}
+    {{-- Findings. Page-grouped by default: the summary above answers "how am I
+         doing", and an editor's next question is "which page do I open", not
+         "list every rule that failed". The flat per-rule table is still one
+         click away for anyone auditing a specific check. --}}
     <div class="mt-8">
-        <h3 class="text-base font-semibold text-gray-950 dark:text-white">What needs fixing</h3>
-        <p class="mb-3 text-xs text-gray-400">Every finding from the last scan, with how to fix it.</p>
+        <h3 class="text-base font-semibold text-gray-950 dark:text-white">Pages that need work</h3>
+        <p class="mb-3 text-xs text-gray-400">
+            Worst first. Open the page, or clear the whole problem across the site.
+        </p>
 
-        @include('seo::filament.partials.findings', ['data' => $this->findings()])
+        @include('seo::filament.partials.findings-by-page', ['pages' => $byPage])
+
+        <details class="mt-4">
+            <summary class="cursor-pointer text-sm font-medium text-primary-600 dark:text-primary-400">
+                Show every finding, grouped by check
+            </summary>
+
+            <div class="mt-3">
+                @include('seo::filament.partials.findings', ['data' => $this->findings()])
+            </div>
+        </details>
     </div>
 
     {{-- CONTEXT: how the site is trending and where it stands overall. --}}

@@ -16,6 +16,7 @@ use Magna\Seo\Models\SeoScan;
 use Magna\Seo\Models\SeoScanIssue;
 use Magna\Seo\Scan\KeywordCoverage;
 use Magna\Seo\Scan\ScanSummary;
+use Magna\Seo\Scan\SiteScanner;
 use Magna\Seo\Settings\SeoSettings;
 use UnitEnum;
 
@@ -114,6 +115,32 @@ class SeoDashboardPage extends Page
     }
 
     /**
+     * The same findings, grouped by the page they affect.
+     *
+     * @return list<array{url: string|null, source: string, title: string, worst: string, count: int, issues: list<SeoScanIssue>}>
+     */
+    public function issuesByPage(): array
+    {
+        $summary = app(ScanSummary::class);
+        $scan = $summary->latest();
+
+        return $scan === null ? [] : $summary->issuesByPage($scan, 25);
+    }
+
+    /**
+     * Queue health, or null while it is fine — a warning that is always on
+     * screen stops being read.
+     *
+     * @return array{driver: string, pending: int, stalledMinutes: int|null, healthy: bool}|null
+     */
+    public function queue(): ?array
+    {
+        $health = app(DashboardSummary::class)->queueHealth();
+
+        return $health['healthy'] ? null : $health;
+    }
+
+    /**
      * @return array{total: int, covered: int, uncovered: list<array{source: string, title: string, url: string}>, cannibalised: array<string, list<array{source: string, title: string, url: string}>>}
      */
     public function keywordCoverage(): array
@@ -129,8 +156,25 @@ class SeoDashboardPage extends Page
                 ->label('Run scan')
                 ->icon('heroicon-o-arrow-path')
                 ->action(function (): void {
-                    // Queued: a large site's scan should not hold an admin
-                    // request open, and the result lands as a notification.
+                    // Runs inline, deliberately. Queueing it means the button does
+                    // nothing at all on an install without a worker — and it
+                    // reports success while doing it, which is the worst kind of
+                    // broken. A scan of a normal site takes seconds; for one large
+                    // enough to matter there is `seo:scan --queue`.
+                    $scan = app(SiteScanner::class)->scan();
+
+                    Notification::make()
+                        ->title("Scan complete — {$scan->url_count} URLs, {$scan->issue_count} issue(s).")
+                        ->success()
+                        ->send();
+                }),
+
+            Action::make('scanInBackground')
+                ->label('Run in background')
+                ->icon('heroicon-o-queue-list')
+                ->color('gray')
+                ->visible(fn (): bool => app(DashboardSummary::class)->queueIsProcessing())
+                ->action(function (): void {
                     RunSiteScanJob::dispatch();
 
                     Notification::make()

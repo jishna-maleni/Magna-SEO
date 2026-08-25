@@ -8,7 +8,7 @@ use BackedEnum;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Magna\Seo\Dashboard\SetupChecklist;
-use Magna\Seo\Jobs\RunSiteScanJob;
+use Magna\Seo\Scan\SiteScanner;
 use Magna\Seo\Settings\SeoSettings;
 use UnitEnum;
 
@@ -63,11 +63,14 @@ class SeoSetupPage extends Page
 
     public function runScan(): void
     {
-        RunSiteScanJob::dispatch();
+        // Inline, not queued. A setup step that reports success while silently
+        // doing nothing — which is what dispatching to an unmanned queue does —
+        // is worse than one that takes a few seconds.
+        $scan = app(SiteScanner::class)->scan();
 
         Notification::make()
-            ->title('Scan queued')
-            ->body('Results appear on the SEO dashboard shortly.')
+            ->title("Scan complete — {$scan->url_count} URLs, {$scan->issue_count} issue(s).")
+            ->body('Full results are on the SEO dashboard.')
             ->success()
             ->send();
     }

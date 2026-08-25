@@ -49,10 +49,26 @@
         sync() {
             const root = this.$root.closest('form') ?? document
 
+            // Attributes are scanned rather than selected. `[wire\:model*='…']`
+            // matches only an attribute named exactly `wire:model`, and Filament
+            // renders modifiers into the name — `wire:model.live.blur` — so the
+            // selector matched nothing and every post fell back to the
+            // placeholder title instead of the one being written.
+            //
+            // Both scopes are tried because an editor may split its canvas and
+            // its sidebar into two separate forms, as the blog builder does.
             const read = (names, fallback) => {
                 for (const name of names) {
-                    const field = root.querySelector(`[wire\\:model*='${name}'], [name*='${name}']`)
-                    if (field && field.value) return field.value
+                    for (const scope of [root, document]) {
+                        for (const el of scope.querySelectorAll('input, textarea, select')) {
+                            const named = (el.getAttribute('name') ?? '').includes(name)
+                                || [...el.attributes].some(
+                                    (attr) => attr.name.startsWith('wire:model') && attr.value.includes(name)
+                                )
+
+                            if (named && el.value) return el.value
+                        }
+                    }
                 }
 
                 return fallback

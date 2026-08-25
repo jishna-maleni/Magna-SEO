@@ -33,7 +33,7 @@
     </div>
 
     <p class="mt-3 text-xs text-gray-500 dark:text-gray-400">
-        {{ count($rows) }} page(s). Scores come from the last time each page was saved — open a page to re-analyse it.
+        {{ count($rows) }} {{ \Illuminate\Support\Str::plural("page", count($rows)) }}. Scores come from the last time each page was saved — open a page to re-analyse it.
     </p>
 
     @if ($rows === [])
