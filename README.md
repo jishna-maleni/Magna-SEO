@@ -109,6 +109,20 @@ example (`plugins-dev/magna-cms/docs/src/Seo/DocsSubjectSource.php`).
   Pinterest and Yandex.
 - **Scorecard** — the ten "SEO-friendly by construction" invariants, runnable in
   CI (`seo:scorecard` exits non-zero on any failure).
+- **Dashboard** — site health with its trend, Search Console clicks and
+  impressions, an on-page pass rate per check, a "start here" card naming the
+  single most common problem and its remedy, and the queries ranking 11–20 that
+  are closest to page one.
+- **Content overview** — every indexable page across every source with its SEO
+  and readability scores, filterable ("no meta description", "needs work",
+  "noindex"), with title and description editable in place.
+- **Notifications** — new errors since the last scan, never the running total;
+  a publish-time warning that advises and never blocks.
+- **Editorial depth** — per-content-type defaults, cornerstone content, internal
+  link suggestions built from the site's own link graph, prominent-word insight,
+  and a first-run setup checklist.
+- **Page speed** — page-weight checks measured from markup with no network call,
+  plus optional Core Web Vitals field data from the Chrome UX Report.
 
 ## Delivery payload
 
@@ -226,14 +240,18 @@ Run from the repository root.
 ```bash
 vendor/bin/pint plugins-dev/magna-cms/seo
 vendor/bin/phpstan analyse -c plugins-dev/magna-cms/seo/phpstan.neon --memory-limit=1G
-php artisan test --testsuite=Plugins --filter='Magna\Seo'
+vendor/bin/pest --testsuite=Plugins -d memory_limit=1G
 ```
+
+The suite needs more than PHP's default 128M; `php artisan test` shells out and
+drops the flag, so run Pest directly.
 
 Plugin migrations apply via `php artisan migrate --path=plugins-dev/magna-cms/seo/database/migrations`.
 
 ## Status
 
-Feature-complete against the plan. Meta, structured data, social images,
+Feature-complete against both the original plan and the dashboard/editor plan
+([docs/DASHBOARD-PLAN.md](docs/DASHBOARD-PLAN.md)). Meta, structured data, social images,
 sitemaps, robots, hreflang, redirects and 404s, the static scan, content
 analysis, the editor panel, the search-engine integrations, the importers and the
 ten-invariant scorecard are all implemented and tested.
