@@ -9,6 +9,8 @@ use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Str;
 use Magna\Seo\Dashboard\DashboardSummary;
 use Magna\Seo\Dashboard\SetupChecklist;
 use Magna\Seo\Jobs\RunSiteScanJob;
@@ -167,6 +169,48 @@ class SeoDashboardPage extends Page
                         ->title("Scan complete — {$scan->url_count} URLs, {$scan->issue_count} issue(s).")
                         ->success()
                         ->send();
+                }),
+
+            Action::make('drainQueue')
+                ->label('Run pending jobs')
+                ->icon('heroicon-o-play')
+                ->color('warning')
+                ->visible(fn (): bool => $this->queue() !== null
+                    && (auth()->user()?->can('seo.settings.manage') ?? false))
+                ->requiresConfirmation()
+                ->modalHeading('Run pending jobs now')
+                ->modalDescription('This works through every queued job for this site, not only SEO\'s, and stops when the queue is empty. It does not start a background worker — scheduled work still needs one.')
+                ->modalSubmitActionLabel('Run them')
+                ->action(function (): void {
+                    $before = app(DashboardSummary::class)->queueHealth()['pending'];
+
+                    // Bounded and synchronous, deliberately. Spawning a real
+                    // queue:work daemon from a web request gives an unsupervised
+                    // process that dies with the request or outlives it with
+                    // nothing to restart or monitor it; draining what is already
+                    // queued is the part that can be done safely from a button.
+                    // The time cap keeps it inside the request's own limit.
+                    Artisan::call('queue:work', [
+                        '--stop-when-empty' => true,
+                        '--max-time' => 20,
+                        '--no-interaction' => true,
+                    ]);
+
+                    $after = app(DashboardSummary::class)->queueHealth()['pending'];
+                    $done = max(0, $before - $after);
+
+                    $notification = Notification::make()
+                        ->title("Ran {$done} ".Str::plural('job', $done).'.');
+
+                    if ($after > 0) {
+                        $notification
+                            ->body("{$after} still queued — press again to continue, or start a worker to keep it clear.")
+                            ->warning();
+                    } else {
+                        $notification->body('The queue is empty.')->success();
+                    }
+
+                    $notification->send();
                 }),
 
             Action::make('scanInBackground')

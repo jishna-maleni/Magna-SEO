@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace Magna\Seo\Tests\Feature;
 
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 use Magna\Seo\Dashboard\DashboardSummary;
+use Magna\Seo\Jobs\RunSiteScanJob;
 use Magna\Seo\Models\SeoScan;
 use Magna\Seo\Scan\ScanSummary;
 use Magna\Seo\Support\FixInstructions;
@@ -162,5 +165,25 @@ final class DashboardActionsTest extends PluginTestCase
                 "FixRoute maps [{$check}], which has no fix instructions and is probably not a real check id.",
             );
         }
+    }
+
+    public function test_the_dashboard_can_drain_a_stalled_queue(): void
+    {
+        config()->set('queue.default', 'database');
+
+        Bus::dispatch(new RunSiteScanJob);
+
+        $this->assertSame(1, DB::table('jobs')->count());
+
+        // Bounded and synchronous. A button cannot responsibly start a real
+        // worker daemon — it would die with the request or outlive it
+        // unsupervised — but it can clear what is already waiting.
+        Artisan::call('queue:work', [
+            '--stop-when-empty' => true,
+            '--max-time' => 20,
+        ]);
+
+        $this->assertSame(0, DB::table('jobs')->count());
+        $this->assertTrue(app(DashboardSummary::class)->queueIsProcessing());
     }
 }

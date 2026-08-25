@@ -23,7 +23,10 @@
         immediately and are unaffected.
     </p>
 
-    <code class="mt-2 inline-block rounded bg-warning-100 px-2 py-1 text-xs text-warning-900 dark:bg-black/20 dark:text-warning-200">
-        php artisan queue:work
-    </code>
+    <p class="mt-2 max-w-prose text-xs text-warning-700 dark:text-warning-300">
+        <strong>Run pending jobs</strong> above clears what is already waiting. To keep
+        it clear without anyone pressing a button, run a worker:
+    </p>
+
+    <code class="magna-seo-command mt-1">php artisan queue:work</code>
 </div>
