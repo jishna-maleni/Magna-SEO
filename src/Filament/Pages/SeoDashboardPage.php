@@ -8,8 +8,13 @@ use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Illuminate\Support\Collection;
 use Magna\Seo\Dashboard\DashboardSummary;
 use Magna\Seo\Jobs\RunSiteScanJob;
+use Magna\Seo\Models\SeoScan;
+use Magna\Seo\Models\SeoScanIssue;
+use Magna\Seo\Scan\KeywordCoverage;
+use Magna\Seo\Scan\ScanSummary;
 use UnitEnum;
 
 /**
@@ -57,6 +62,36 @@ class SeoDashboardPage extends Page
             'striking' => $summary->strikingDistance($search['queries']),
             'notFound' => $summary->notFoundCount(),
         ];
+    }
+
+    /**
+     * The full findings list, previously its own screen.
+     *
+     * @return array{scan: SeoScan|null, bySeverity: array<string, int>, byCheck: array<string, int>, issues: Collection<int, SeoScanIssue>}
+     */
+    public function findings(): array
+    {
+        $summary = app(ScanSummary::class);
+        $scan = $summary->latest();
+
+        if ($scan === null) {
+            return ['scan' => null, 'bySeverity' => [], 'byCheck' => [], 'issues' => collect()];
+        }
+
+        return [
+            'scan' => $scan,
+            'bySeverity' => $summary->countsBySeverity($scan),
+            'byCheck' => $summary->countsByCheck($scan),
+            'issues' => $summary->recentIssues($scan, 50),
+        ];
+    }
+
+    /**
+     * @return array{total: int, covered: int, uncovered: list<array{source: string, title: string, url: string}>, cannibalised: array<string, list<array{source: string, title: string, url: string}>>}
+     */
+    public function keywordCoverage(): array
+    {
+        return app(KeywordCoverage::class)->report();
     }
 
     /** @return array<int, Action> */

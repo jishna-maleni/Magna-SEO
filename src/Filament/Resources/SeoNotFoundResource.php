@@ -38,7 +38,7 @@ class SeoNotFoundResource extends Resource
 
     protected static ?string $navigationLabel = 'Not found (404)';
 
-    protected static ?int $navigationSort = 4;
+    protected static ?int $navigationSort = 3;
 
     protected static ?string $recordTitleAttribute = 'path';
 

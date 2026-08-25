@@ -9,13 +9,11 @@ use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Illuminate\Support\Collection;
-use Magna\Seo\Filament\Resources\SeoRedirectResource;
 use Magna\Seo\Models\SeoScan;
 use Magna\Seo\Models\SeoScanIssue;
 use Magna\Seo\Scan\KeywordCoverage;
 use Magna\Seo\Scan\ScanSummary;
 use Magna\Seo\Scan\SiteScanner;
-use Throwable;
 use UnitEnum;
 
 /**
@@ -29,6 +27,21 @@ class SeoHealthPage extends Page
     protected static string|UnitEnum|null $navigationGroup = 'SEO';
 
     protected static ?string $navigationLabel = 'Health';
+
+    protected static ?int $navigationSort = 1;
+
+    /**
+     * Reachable, but not in the sidebar.
+     *
+     * Everything this page shows now also appears on the dashboard, and two
+     * navigation entries for one subject is one too many. The page stays because
+     * scan notifications and the dashboard's own "start here" card link straight
+     * to it — removing the route would break those links to save a menu item.
+     */
+    public static function shouldRegisterNavigation(): bool
+    {
+        return false;
+    }
 
     protected static ?string $title = 'SEO Health';
 
@@ -62,41 +75,6 @@ class SeoHealthPage extends Page
             'byCheck' => $summary->countsByCheck($scan),
             'issues' => $summary->recentIssues($scan, 50),
         ];
-    }
-
-    /**
-     * Where to go to fix one finding.
-     *
-     * Checks that own an admin screen (redirects, robots) link straight to it.
-     * Everything else links to the affected page itself: SEO has no map from a
-     * content subject back to the admin form that edits it — that would have to
-     * come from the source plugin — so opening the page is the honest, always
-     * correct destination rather than a guessed admin URL that may 404.
-     *
-     * @return array{url: string, label: string, external: bool}|null
-     */
-    public function fixLink(SeoScanIssue $issue): ?array
-    {
-        if (str_starts_with($issue->check, 'redirect-') || $issue->check === 'sitemap-redirect') {
-            try {
-                return ['url' => SeoRedirectResource::getUrl('index'), 'label' => 'Redirects', 'external' => false];
-            } catch (Throwable) {
-                // The resource is not registered in this panel; fall through to
-                // the page link rather than failing the whole dashboard.
-            }
-        }
-
-        if ($issue->check === 'robots-sitemap-conflict') {
-            return ['url' => url('robots.txt'), 'label' => 'robots.txt', 'external' => true];
-        }
-
-        $url = $issue->url;
-
-        if (! is_string($url) || $url === '' || ! str_starts_with($url, 'http')) {
-            return null;
-        }
-
-        return ['url' => $url, 'label' => 'Open page', 'external' => true];
     }
 
     /**

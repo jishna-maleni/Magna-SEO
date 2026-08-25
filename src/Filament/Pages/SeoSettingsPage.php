@@ -37,6 +37,10 @@ class SeoSettingsPage extends Page implements HasForms
 
     protected static ?string $navigationLabel = 'Settings';
 
+    // Explicit, like every other entry in this group: an unsorted item does not
+    // respect its neighbours' order, which is what put Settings above Dashboard.
+    protected static ?int $navigationSort = 8;
+
     protected static ?string $title = 'SEO Settings';
 
     protected static ?string $slug = 'seo-settings';

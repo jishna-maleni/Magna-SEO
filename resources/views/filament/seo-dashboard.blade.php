@@ -220,6 +220,17 @@
         </div>
     @endif
 
+    {{-- Findings, in full. Previously its own sidebar entry; the summary above
+         answers "how am I doing", and this answers "what exactly is wrong". --}}
+    <div class="mt-8">
+        <h3 class="text-base font-semibold text-gray-950 dark:text-white">What needs fixing</h3>
+        <p class="mb-3 text-xs text-gray-400">Every finding from the last scan, with how to fix it.</p>
+
+        @include('seo::filament.partials.findings', ['data' => $this->findings()])
+    </div>
+
+    @include('seo::filament.partials.keyword-coverage', ['coverage' => $this->keywordCoverage()])
+
     {{-- Top queries --}}
     @if ($search['queries'])
         <div class="mt-6 rounded-2xl border border-gray-200 p-5 dark:border-gray-700">
