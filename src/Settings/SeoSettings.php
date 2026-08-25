@@ -143,6 +143,17 @@ class SeoSettings extends Settings
     #[Secret]
     public string $bing_webmaster_api_key = '';
 
+    /**
+     * Chrome UX Report API key, for Core Web Vitals field data. Optional: it is
+     * the only feature here that makes a network call per URL, and CrUX only has
+     * data for pages with enough real traffic.
+     */
+    #[Secret]
+    public string $crux_api_key = '';
+
+    /** Set once the setup wizard has been completed, so it stops prompting. */
+    public bool $setup_completed = false;
+
     /** Google Search Console site-verification token (google-site-verification meta). */
     public string $google_site_verification = '';
 

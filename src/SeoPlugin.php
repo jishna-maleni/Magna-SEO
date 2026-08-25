@@ -56,6 +56,7 @@ use Magna\Seo\Filament\Pages\SeoContentPage;
 use Magna\Seo\Filament\Pages\SeoDashboardPage;
 use Magna\Seo\Filament\Pages\SeoHealthPage;
 use Magna\Seo\Filament\Pages\SeoSettingsPage;
+use Magna\Seo\Filament\Pages\SeoSetupPage;
 use Magna\Seo\Filament\Resources\SeoNotFoundResource;
 use Magna\Seo\Filament\Resources\SeoRedirectResource;
 use Magna\Seo\Filament\SeoPanel;
@@ -192,7 +193,13 @@ class SeoPlugin extends Plugin implements DecoratesDeliveryResponse, ExtendsEntr
     /** @return list<class-string> */
     public function settingsPages(): array
     {
-        return [SeoDashboardPage::class, SeoContentPage::class, SeoSettingsPage::class, SeoHealthPage::class];
+        return [
+            SeoDashboardPage::class,
+            SeoContentPage::class,
+            SeoSettingsPage::class,
+            SeoHealthPage::class,
+            SeoSetupPage::class,
+        ];
     }
 
     /** @return list<class-string> */

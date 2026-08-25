@@ -10,6 +10,7 @@ use Magna\Seo\Analysis\AnalysisCategory;
 use Magna\Seo\Analysis\AnalysisInput;
 use Magna\Seo\Analysis\AnalysisReport;
 use Magna\Seo\Analysis\ContentAnalyser;
+use Magna\Seo\Analysis\ProminentWords;
 
 /**
  * The live SEO panel: two traffic-light scores that move while an author types.
@@ -89,6 +90,26 @@ class SeoPanel extends Component
         }
 
         return $out;
+    }
+
+    /**
+     * What the draft is actually about, next to what its author said it is
+     * about. The mismatch between those two is the single most common reason a
+     * page does not rank for the term it was written for.
+     *
+     * @return list<array{word: string, count: int, isKeyword: bool}>
+     */
+    public function prominentWords(): array
+    {
+        $keyword = mb_strtolower(trim($this->keyword));
+
+        return array_map(
+            static fn (array $row): array => [
+                ...$row,
+                'isKeyword' => $keyword !== '' && str_contains($keyword, $row['word']),
+            ],
+            ProminentWords::of($this->title.' '.$this->plainText(), 8),
+        );
     }
 
     public function render(): mixed

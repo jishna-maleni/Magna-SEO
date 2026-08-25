@@ -82,6 +82,7 @@ class SeoSettingsPage extends Page implements HasForms
             'search_console_client_secret' => $settings->search_console_client_secret,
             'search_console_refresh_token' => $settings->search_console_refresh_token,
             'bing_webmaster_api_key' => $settings->bing_webmaster_api_key,
+            'crux_api_key' => $settings->crux_api_key,
             'google_site_verification' => $settings->google_site_verification,
             'bing_site_verification' => $settings->bing_site_verification,
             'pinterest_site_verification' => $settings->pinterest_site_verification,
@@ -222,6 +223,12 @@ class SeoSettingsPage extends Page implements HasForms
                             ->password()
                             ->revealable()
                             ->maxLength(512),
+                        TextInput::make('crux_api_key')
+                            ->label('Chrome UX Report API key')
+                            ->helperText('Optional. Enables Core Web Vitals field data — what real visitors experienced. Only available for pages with enough traffic.')
+                            ->password()
+                            ->revealable()
+                            ->maxLength(255),
                         TextInput::make('bing_webmaster_api_key')
                             ->label('Bing Webmaster API key')
                             ->helperText('Optional. IndexNow already covers Bing; use this only to have submissions show in your Webmaster account.')
@@ -282,6 +289,7 @@ class SeoSettingsPage extends Page implements HasForms
         $settings->search_console_client_secret = $string('search_console_client_secret');
         $settings->search_console_refresh_token = $string('search_console_refresh_token');
         $settings->bing_webmaster_api_key = $string('bing_webmaster_api_key');
+        $settings->crux_api_key = $string('crux_api_key');
         $settings->google_site_verification = $string('google_site_verification');
         $settings->bing_site_verification = $string('bing_site_verification');
         $settings->pinterest_site_verification = $string('pinterest_site_verification');

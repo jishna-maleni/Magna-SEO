@@ -48,6 +48,29 @@
         @endforeach
     </div>
 
+    @php($prominent = $this->prominentWords())
+
+    @if ($prominent !== [])
+        <div>
+            <h4 class="text-sm font-semibold text-gray-950 dark:text-white">What this page is about</h4>
+            <p class="text-xs text-gray-400">
+                The words that dominate the text. If your focus keyword is not among them, the page is about something else.
+            </p>
+
+            <div class="mt-2 flex flex-wrap gap-1.5">
+                @foreach ($prominent as $word)
+                    <span @class([
+                        'rounded-md px-2 py-0.5 text-xs',
+                        'bg-primary-100 font-medium text-primary-700 dark:bg-primary-500/20 dark:text-primary-300' => $word['isKeyword'],
+                        'bg-gray-100 text-gray-600 dark:bg-white/5 dark:text-gray-300' => ! $word['isKeyword'],
+                    ])>
+                        {{ $word['word'] }} <span class="opacity-60">{{ $word['count'] }}</span>
+                    </span>
+                @endforeach
+            </div>
+        </div>
+    @endif
+
     @foreach ($categories as $key => $category)
         @php
             $results = collect($category['results'])
