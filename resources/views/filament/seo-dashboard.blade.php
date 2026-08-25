@@ -125,9 +125,9 @@
             </div>
         </div>
     </div>
-    {{-- ACT: the reason the page exists. Kept directly under the numbers,
-         above the chart, because someone who opens this dashboard has come
-         to fix something, not to admire a trend line. --}}
+    {{-- ACT: the single most valuable thing to do, directly under the numbers.
+         Someone opening this dashboard has come to fix something, so the one
+         recommendation stays above everything else. --}}
     {{-- What to do next --}}
     @if ($issues['topCheck'])
         <div class="mt-6 rounded-2xl border border-primary-200 bg-primary-50 p-5 dark:border-primary-500/20 dark:bg-primary-500/10">
@@ -161,30 +161,9 @@
         </div>
     @endif
 
-    {{-- Findings. Page-grouped by default: the summary above answers "how am I
-         doing", and an editor's next question is "which page do I open", not
-         "list every rule that failed". The flat per-rule table is still one
-         click away for anyone auditing a specific check. --}}
-    <div class="mt-8">
-        <h3 class="text-base font-semibold text-gray-950 dark:text-white">Pages that need work</h3>
-        <p class="mb-3 text-xs text-gray-400">
-            Worst first. Open the page, or clear the whole problem across the site.
-        </p>
-
-        @include('seo::filament.partials.findings-by-page', ['pages' => $byPage])
-
-        <details class="mt-4">
-            <summary class="cursor-pointer text-sm font-medium text-primary-600 dark:text-primary-400">
-                Show every finding, grouped by check
-            </summary>
-
-            <div class="mt-3">
-                @include('seo::filament.partials.findings', ['data' => $this->findings()])
-            </div>
-        </details>
-    </div>
-
-    {{-- CONTEXT: how the site is trending and where it stands overall. --}}
+    {{-- CONTEXT: how the site is trending and where it stands overall. Sits
+         between the recommendation and the page list, so the numbers frame the
+         work before the work is listed. --}}
     <div class="mt-6 grid gap-6 lg:grid-cols-3">
         {{-- Trend --}}
         <div class="rounded-2xl border border-gray-200 p-5 lg:col-span-2 dark:border-gray-700">
@@ -244,6 +223,29 @@
                 </div>
             @endif
         </div>
+    </div>
+
+    {{-- Findings. Page-grouped by default: the summary above answers "how am I
+         doing", and an editor's next question is "which page do I open", not
+         "list every rule that failed". The flat per-rule table is still one
+         click away for anyone auditing a specific check. --}}
+    <div class="mt-8">
+        <h3 class="text-base font-semibold text-gray-950 dark:text-white">Pages that need work</h3>
+        <p class="mb-3 text-xs text-gray-400">
+            Worst first. Open the page, or clear the whole problem across the site.
+        </p>
+
+        @include('seo::filament.partials.findings-by-page', ['pages' => $byPage])
+
+        <details class="mt-4">
+            <summary class="cursor-pointer text-sm font-medium text-primary-600 dark:text-primary-400">
+                Show every finding, grouped by check
+            </summary>
+
+            <div class="mt-3">
+                @include('seo::filament.partials.findings', ['data' => $this->findings()])
+            </div>
+        </details>
     </div>
 
 
