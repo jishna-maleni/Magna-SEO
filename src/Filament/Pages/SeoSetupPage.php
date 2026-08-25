@@ -11,6 +11,7 @@ use Magna\Seo\Jobs\RunSiteScanJob;
 use Magna\Seo\Models\SeoScan;
 use Magna\Seo\Registry\SeoSourceRegistry;
 use Magna\Seo\Settings\SeoSettings;
+use Magna\Seo\Support\PanelUrl;
 use Magna\Settings\UrlSettings;
 use UnitEnum;
 
@@ -79,7 +80,7 @@ class SeoSetupPage extends Page
                 'done' => $settings->site_name !== ''
                     && ($settings->organization_name !== '' || $settings->person_name !== ''),
                 'detail' => 'Used in titles and in the Organization or Person node search engines use to identify the site.',
-                'url' => SeoSettingsPage::getUrl(),
+                'url' => PanelUrl::for(SeoSettingsPage::class),
                 'action' => 'Open settings',
             ],
             [
@@ -97,7 +98,7 @@ class SeoSetupPage extends Page
                 'title' => 'Decide your AI crawler policy',
                 'done' => $settings->setup_completed,
                 'detail' => 'Training, AI search and live user fetches are three separate decisions. Blocking AI search removes you from assistant answers; blocking training does not.',
-                'url' => SeoSettingsPage::getUrl(),
+                'url' => PanelUrl::for(SeoSettingsPage::class),
                 'action' => 'Choose',
             ],
             [

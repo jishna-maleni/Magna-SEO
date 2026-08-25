@@ -6,6 +6,7 @@ namespace Magna\Seo\Scorecard;
 
 use DateTimeImmutable;
 use Illuminate\Support\Facades\Log;
+use Magna\Seo\Media\MediaDimensions;
 use Magna\Seo\Meta\MetaResolver;
 use Magna\Seo\Models\SeoMeta;
 use Magna\Seo\Models\SeoRedirect;
@@ -35,6 +36,7 @@ final class Scorecard
         private readonly bool $isProduction,
         private readonly SitemapGenerator $sitemaps,
         private readonly SchemaValidator $validator = new SchemaValidator,
+        private readonly MediaDimensions $dimensions = new MediaDimensions,
     ) {}
 
     public function run(): ScorecardReport
@@ -177,6 +179,19 @@ final class Scorecard
      */
     private function everyImageHasDimensions(array $subjects): ScorecardResult
     {
+        // Sources often hand over a bare URL and leave the dimensions in the
+        // media library. Resolve the whole set in one query before judging, so
+        // this reports images that genuinely have no dimensions anywhere rather
+        // than images nobody looked up.
+        $urls = [];
+        foreach ($subjects as $subject) {
+            foreach ($subject->images as $image) {
+                $urls[] = $image->url;
+            }
+        }
+
+        $this->dimensions->prime($urls);
+
         $total = 0;
         $missing = 0;
 
@@ -184,7 +199,9 @@ final class Scorecard
             foreach ($subject->images as $image) {
                 $total++;
 
-                if ($image->width === null || $image->height === null) {
+                $resolved = $this->dimensions->enrich($image);
+
+                if ($resolved->width === null || $resolved->height === null) {
                     $missing++;
                 }
             }

@@ -36,7 +36,10 @@ final class SeoHeadRenderer
     {
         $settings = SeoSettings::get();
 
-        $subject = $this->socialImages->augment($subject, $override, $settings);
+        // Dimensions are filled in here but not in delivery: a rendered page is
+        // one page, and og:image:width/height are exactly what stop a social
+        // preview reflowing as the image loads.
+        $subject = $this->socialImages->augmentWithDimensions($subject, $override, $settings);
         $head = $this->resolver->resolve($subject, $override, $settings);
 
         $graph = $this->schema->build($subject, $head, $settings);

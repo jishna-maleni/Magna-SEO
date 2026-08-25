@@ -9,6 +9,8 @@
     panel is looking for what to fix, not for confirmation of what already works.
 --}}
 @php
+    use Magna\Seo\Support\FixInstructions;
+
     $categories = $this->categories();
 
     $ring = fn (string $band): string => match ($band) {
@@ -24,6 +26,8 @@
     };
 
     $rank = ['bad' => 0, 'ok' => 1, 'good' => 2];
+
+    $prominent = $this->prominentWords();
 @endphp
 
 <div
@@ -47,8 +51,6 @@
             </div>
         @endforeach
     </div>
-
-    @php($prominent = $this->prominentWords())
 
     @if ($prominent !== [])
         <div>
@@ -89,7 +91,12 @@
 
             <ul class="mt-2 space-y-2">
                 @foreach ($results as $result)
-                    @php($fix = \Magna\Seo\Support\FixInstructions::for($result->check))
+                    @php
+                        // Block form, not @php(...): Blade's inline directive
+                        // mis-parses a call whose argument itself contains
+                        // parentheses, and silently emits unbalanced PHP.
+                        $fix = FixInstructions::for($result->check);
+                    @endphp
 
                     <li class="flex gap-2 text-xs">
                         <span class="mt-1 h-2 w-2 shrink-0 rounded-full {{ $dot($result->status->value) }}"></span>

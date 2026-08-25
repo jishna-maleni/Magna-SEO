@@ -28,7 +28,10 @@ final class SocialImageResolver
 
     private bool $siteDefaultResolved = false;
 
-    public function __construct(private readonly MediaUrlResolver $urls) {}
+    public function __construct(
+        private readonly MediaUrlResolver $urls,
+        private readonly MediaDimensions $dimensions = new MediaDimensions,
+    ) {}
 
     public function augment(SeoSubject $subject, ?SeoMeta $override, SeoSettings $settings): SeoSubject
     {
@@ -47,6 +50,33 @@ final class SocialImageResolver
         $images = array_values(array_filter([$image, $twitter]));
 
         return $subject->withImages($images);
+    }
+
+    /**
+     * As {@see augment()}, but also fills in dimensions the source did not supply.
+     *
+     * Kept separate from augment() because that one is on the delivery hot path,
+     * which is guaranteed query-free per entry. Render and audit paths handle a
+     * bounded number of pages and can afford the lookup, which is memoised and
+     * batched besides.
+     */
+    public function augmentWithDimensions(SeoSubject $subject, ?SeoMeta $override, SeoSettings $settings): SeoSubject
+    {
+        $subject = $this->augment($subject, $override, $settings);
+
+        if ($subject->images === []) {
+            return $subject;
+        }
+
+        return $subject->withImages(array_map(
+            fn (SeoImage $image): SeoImage => $this->dimensions->enrich($image),
+            $subject->images,
+        ));
+    }
+
+    public function dimensions(): MediaDimensions
+    {
+        return $this->dimensions;
     }
 
     private function fromId(?string $id): ?SeoImage

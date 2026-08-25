@@ -6,7 +6,16 @@
     compared to anything.
 --}}
 @php
+    use Magna\Seo\Filament\Pages\SeoHealthPage;
+    use Magna\Seo\Filament\Pages\SeoSettingsPage;
+    use Magna\Seo\Support\PanelUrl;
+
     $data = $this->summary();
+
+    // Resolved defensively: one screen linking to another must never be able to
+    // take the first one down when that route is not registered.
+    $settingsUrl = PanelUrl::for(SeoSettingsPage::class);
+    $healthUrl = PanelUrl::for(SeoHealthPage::class);
     $health = $data['health'];
     $issues = $data['issues'];
     $search = $data['search'];
@@ -62,10 +71,12 @@
                 </div>
             @else
                 <div class="mt-3 text-sm text-gray-400">Not connected</div>
-                <a href="{{ \Magna\Seo\Filament\Pages\SeoSettingsPage::getUrl() }}"
-                   class="mt-1 inline-block text-xs text-primary-600 hover:underline dark:text-primary-400">
-                    Connect Search Console
-                </a>
+                @if ($settingsUrl)
+                    <a href="{{ $settingsUrl }}"
+                       class="mt-1 inline-block text-xs text-primary-600 hover:underline dark:text-primary-400">
+                        Connect Search Console
+                    </a>
+                @endif
             @endif
         </div>
 
@@ -106,10 +117,12 @@
             @if ($issues['topCheck']['fix'])
                 <p class="mt-1 max-w-prose text-sm text-gray-600 dark:text-gray-300">{{ $issues['topCheck']['fix'] }}</p>
             @endif
-            <a href="{{ \Magna\Seo\Filament\Pages\SeoHealthPage::getUrl() }}"
-               class="mt-2 inline-block text-sm font-medium text-primary-700 hover:underline dark:text-primary-300">
-                See the affected pages
-            </a>
+            @if ($healthUrl)
+                <a href="{{ $healthUrl }}"
+                   class="mt-2 inline-block text-sm font-medium text-primary-700 hover:underline dark:text-primary-300">
+                    See the affected pages
+                </a>
+            @endif
         </div>
     @endif
 

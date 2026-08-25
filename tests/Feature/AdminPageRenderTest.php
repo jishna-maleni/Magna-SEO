@@ -1,0 +1,167 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Magna\Seo\Tests\Feature;
+
+use Livewire\Livewire;
+use Magna\Auth\Role;
+use Magna\Seo\Filament\Pages\SeoContentPage;
+use Magna\Seo\Filament\Pages\SeoDashboardPage;
+use Magna\Seo\Filament\Pages\SeoHealthPage;
+use Magna\Seo\Filament\Pages\SeoSetupPage;
+use Magna\Seo\Filament\SeoPanel;
+use Magna\Seo\Models\SeoScan;
+use Magna\Testing\PluginTestCase;
+use Magna\Users\User;
+use Magna\Users\UserStatus;
+
+/**
+ * The admin screens actually render.
+ *
+ * These were assumed untestable for most of this plugin's life — the reasoning
+ * being that the harness cannot boot a Filament panel — so every page was
+ * verified by hand. That assumption was worth testing: Livewire can mount a page
+ * component directly, without a panel route, which is enough to catch the
+ * failures that matter here. A blade typo, a method the view calls that does not
+ * exist, a null nobody guarded: all of those fatal on mount, and all of them
+ * used to reach production.
+ *
+ * This does not replace looking at the pages. It replaces *finding out from a
+ * user* that one of them is a white screen.
+ */
+final class AdminPageRenderTest extends PluginTestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->enablePlugin('magna/seo');
+        $this->enablePlugin('magna/docs');
+        config()->set('seo.robots.static_path', __DIR__.'/no-robots.txt');
+
+        $this->actingAs($this->operator());
+    }
+
+    /**
+     * Someone who may actually open these screens. The pages gate on permissions,
+     * so an unauthenticated mount is a 403 rather than a render — which is
+     * correct behaviour and separately asserted below.
+     */
+    private function operator(): User
+    {
+        $role = Role::query()->create([
+            'handle' => 'seo-operator',
+            'name' => 'SEO operator',
+            'is_super_admin' => true,
+        ]);
+
+        $user = User::query()->create([
+            'name' => 'Operator',
+            'email' => 'operator@example.test',
+            'password' => 'password',
+            'status' => UserStatus::Active->value,
+        ]);
+
+        $user->roles()->attach($role);
+
+        return $user->refresh();
+    }
+
+    public function test_the_dashboard_renders_before_any_scan_has_run(): void
+    {
+        // The emptiest possible state, and the one a new install always sees
+        // first — no scan, no Search Console, no content.
+        Livewire::test(SeoDashboardPage::class)
+            ->assertOk()
+            ->assertSee('Site health')
+            ->assertSee('Not connected');
+    }
+
+    public function test_the_dashboard_renders_with_a_scan_and_findings(): void
+    {
+        SeoScan::query()->create([
+            'url_count' => 12,
+            'issue_count' => 3,
+            'score' => 74,
+            'check_stats' => ['missing-description' => 3],
+        ]);
+
+        Livewire::test(SeoDashboardPage::class)
+            ->assertOk()
+            ->assertSee('74')
+            ->assertSee('Start here')
+            ->assertSee('Meta descriptions');
+    }
+
+    public function test_the_health_page_renders_empty_and_populated(): void
+    {
+        Livewire::test(SeoHealthPage::class)
+            ->assertOk()
+            ->assertSee('No scan has run yet');
+
+        $scan = SeoScan::query()->create(['url_count' => 1, 'issue_count' => 1, 'score' => 50]);
+
+        $scan->issues()->create([
+            'source' => 'docs',
+            'subject_key' => 'docs:a',
+            'url' => 'https://site.test/a',
+            'check' => 'missing-description',
+            'severity' => 'warning',
+            'message' => 'No description.',
+        ]);
+
+        Livewire::test(SeoHealthPage::class)
+            ->assertOk()
+            ->assertSee('No description.')
+            ->assertSee('How to fix this');
+    }
+
+    public function test_the_content_page_renders_and_its_filters_hold(): void
+    {
+        Livewire::test(SeoContentPage::class)
+            ->assertOk()
+            ->assertSee('All pages')
+            ->set('filter', 'no-description')
+            ->assertOk()
+            ->set('search', 'nothing-matches-this')
+            ->assertOk();
+    }
+
+    public function test_the_setup_checklist_renders_and_counts_its_steps(): void
+    {
+        Livewire::test(SeoSetupPage::class)
+            ->assertOk()
+            ->assertSee('steps done')
+            ->assertSee('Run the first scan');
+    }
+
+    public function test_the_live_editor_panel_renders_and_rescores(): void
+    {
+        Livewire::test(SeoPanel::class)
+            ->assertOk()
+            ->call('syncFromForm', [
+                'title' => 'Coffee beans: a buying guide',
+                'description' => 'Choosing coffee beans.',
+                'slug' => 'coffee-beans',
+                'body' => '<h1>Coffee beans</h1><p>'.str_repeat('Coffee beans are graded by roast. ', 60).'</p><a href="/x">x</a>',
+                'keyword' => 'coffee beans',
+            ])
+            ->assertOk()
+            ->assertSee('SEO')
+            ->assertSee('Readability')
+            // The prominent-words panel proves the analysis actually ran.
+            ->assertSee('coffee');
+    }
+
+    public function test_the_pages_are_closed_to_anyone_without_permission(): void
+    {
+        // The permission gate is the only thing standing between these screens
+        // and any authenticated user, so assert it rather than assume it.
+        auth()->logout();
+
+        $this->assertFalse(SeoDashboardPage::canAccess());
+        $this->assertFalse(SeoContentPage::canAccess());
+        $this->assertFalse(SeoSetupPage::canAccess());
+        $this->assertFalse(SeoHealthPage::canAccess());
+    }
+}
