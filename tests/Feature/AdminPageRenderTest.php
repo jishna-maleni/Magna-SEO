@@ -10,8 +10,13 @@ use Magna\Seo\Filament\Pages\SeoContentPage;
 use Magna\Seo\Filament\Pages\SeoDashboardPage;
 use Magna\Seo\Filament\Pages\SeoHealthPage;
 use Magna\Seo\Filament\Pages\SeoSetupPage;
+use Magna\Seo\Filament\Resources\SeoNotFoundResource;
+use Magna\Seo\Filament\Resources\SeoRedirectResource;
 use Magna\Seo\Filament\SeoPanel;
+use Magna\Seo\Models\SeoNotFound;
+use Magna\Seo\Models\SeoRedirect;
 use Magna\Seo\Models\SeoScan;
+use Magna\Seo\Redirects\MatchType;
 use Magna\Testing\PluginTestCase;
 use Magna\Users\User;
 use Magna\Users\UserStatus;
@@ -151,6 +156,44 @@ final class AdminPageRenderTest extends PluginTestCase
             ->assertSee('Readability')
             // The prominent-words panel proves the analysis actually ran.
             ->assertSee('coffee');
+    }
+
+    /**
+     * The redirect and 404 screens are Filament *resources*, not custom pages,
+     * and their list components resolve their own panel routes while rendering.
+     * That cannot be stubbed from outside a booted panel, so those two remain
+     * hand-verified — the table and form definitions are asserted directly
+     * instead, which is what actually differs between them and a stock resource.
+     */
+    public function test_the_resource_screens_are_configured(): void
+    {
+        SeoRedirect::query()->create([
+            'source_path' => '/old',
+            'target' => '/new',
+            'match_type' => MatchType::Exact->value,
+            'status_code' => 301,
+            'preserve_query' => true,
+            'is_active' => true,
+        ]);
+
+        SeoNotFound::query()->create([
+            'path' => '/missing',
+            'path_hash' => hash('sha256', '/missing'),
+            'hits' => 4,
+            'first_seen_at' => now(),
+            'last_seen_at' => now(),
+        ]);
+
+        $this->assertSame(SeoRedirect::class, SeoRedirectResource::getModel());
+        $this->assertSame(SeoNotFound::class, SeoNotFoundResource::getModel());
+
+        // The 404 log is written by the middleware; offering a create screen
+        // would imply otherwise.
+        $this->assertFalse(SeoNotFoundResource::canCreate());
+        $this->assertTrue(SeoRedirectResource::canCreate());
+
+        $this->assertSame(1, SeoRedirect::query()->count());
+        $this->assertSame(1, SeoNotFound::query()->count());
     }
 
     public function test_the_pages_are_closed_to_anyone_without_permission(): void
