@@ -209,6 +209,65 @@ show a connect prompt, nothing errors); renders with zero scans; no N+1.
   already linked. Built entirely from the existing link graph — no external API.
 - Orphaned-content view (we already detect orphans; give them a screen).
 
+### Phase 4b — "Tell me what is holding this page back"
+
+The stated goal is that a Magna site should have nothing technical standing
+between it and a top ranking, and that an editor should be *told* when something
+does. Three concrete gaps stand between us and that.
+
+**Set expectations honestly, in the product.** No plugin decides rankings —
+content quality, topical authority and backlinks do, against whoever else wants
+that query. What we can promise, and should say on the dashboard in one line, is:
+*every technical blocker we can detect is either fixed or listed here.* A tool
+that implies it controls rankings destroys its own credibility the first time a
+green score does not rank.
+
+**Page weight and speed — currently invisible to us.** No check looks at how
+heavy a page is, and Core Web Vitals is a confirmed ranking signal. Two tiers:
+
+- *No network, runs in the scan:* rendered HTML byte size, inline
+  script/style weight, DOM node count, image count, images with no dimensions
+  (the layout-shift cause we already score in the scorecard), and total declared
+  image bytes where media records know them. All computable from `raw['html']`
+  plus the media table.
+- *Network, opt-in, Phase 5:* real field data from the CrUX API and lab data
+  from PageSpeed Insights, per URL, cached hard.
+
+The no-network tier is the one that matters here: it catches the 4 MB hero image
+and the 900 KB inline script before they ever ship, and it costs no API key.
+
+**Notifications.** A finding nobody sees is not a finding.
+
+- `SeoScan` completion compares against the previous scan and reports the
+  **delta** — new errors, resolved errors — not the raw total. "40 issues" is
+  noise on a large site; "6 new errors since Tuesday" is actionable.
+- Filament database notification to every user holding `seo.scans.run`, linking
+  straight to the filtered issue list.
+- A persistent banner on the SEO dashboard for `error`-severity findings only.
+  Warnings and notices do not get to interrupt anyone.
+- Optional email digest, off by default, weekly, only when the delta is non-zero.
+- On publish: if the entry being published has an SEO score below the red
+  threshold or is missing a title or description, warn in the save notification.
+  Warn — never block. The editor's judgement wins.
+
+**Fix instructions, not just findings.** Every scan check and analysis check
+gains a `howToFix(): string` alongside its message — two or three sentences of
+concrete instruction, plus a deep link where one exists. "3 images have no alt
+text" becomes that plus "Open the page, select each image, and describe what it
+shows in the alt field. Describe the content, not the file — 'CEO signing the
+merger' beats 'IMG_4821'. Leave alt empty only for purely decorative images."
+Rendered in the Health list, the editor panel and the notification.
+
+**Keyword coverage, site-wide.** Analysis today only runs for a page whose author
+opened the panel and set a focus keyword. Add a coverage view: which indexable
+pages have no focus keyword, which share one (cannibalisation), and — once
+Search Console is connected — which pages rank for queries they were never
+optimised for, which is the highest-value list on the whole dashboard.
+
+**Exit:** a site owner who never opens the dashboard still learns, by
+notification, that six new errors appeared; every finding they click carries
+instructions specific enough to act on without searching the web.
+
 ### Phase 5 — Polish and the long tail
 
 - Setup wizard: site identity, templates, AI crawler policy, Search Console
@@ -258,5 +317,7 @@ Do not copy the mock's palette literally. Rules:
    users compare against Yoast first.
 2. **G4** — dashboard, once `seo_scans.score` and per-check pass counts exist.
 3. **G3 + G8** — list columns and bulk editor (needs the core table seam).
-4. **G5 – G7** — per-type defaults, cornerstone, internal links.
-5. **G9 – G12** — wizard, insights, breadcrumbs, Core Web Vitals.
+4. **Phase 4b** — page-weight checks, notifications, fix instructions. Arguably
+   belongs at position 2: it is what makes every existing check reach a human.
+5. **G5 – G7** — per-type defaults, cornerstone, internal links.
+6. **G9 – G12** — wizard, insights, breadcrumbs, Core Web Vitals.
