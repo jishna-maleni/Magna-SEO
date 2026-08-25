@@ -6,6 +6,7 @@ namespace Magna\Seo\Scan;
 
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Magna\Seo\Analysis\AnalysisCache;
 use Magna\Seo\Contracts\ScanCheck;
 use Magna\Seo\Models\SeoScan;
 use Magna\Seo\Models\SeoScanIssue;
@@ -30,6 +31,7 @@ final class SiteScanner
         private readonly array $checks,
         private readonly ?ScanReporter $reporter = null,
         private readonly ?Scorecard $scorecard = null,
+        private readonly ?AnalysisCache $analysisCache = null,
     ) {}
 
     public function scan(): SeoScan
@@ -58,8 +60,16 @@ final class SiteScanner
             return $scan;
         });
 
-        // Outside the transaction: a notification failure must not roll back a
-        // scan that already completed successfully.
+        // Refresh the per-page scores while the subjects are already in hand.
+        // Without this they are only ever written when an author saves a page,
+        // which means a site that had content before the plugin was installed
+        // shows an empty scoreboard permanently. Outside the transaction, and
+        // failure-tolerant: a score is advice, and losing it must never fail a
+        // scan that has already completed.
+        $this->refreshScores($subjects);
+
+        // Outside the transaction for the same reason: a notification failure
+        // must not roll back a scan that already succeeded.
         $this->reporter?->report($scan);
 
         return $scan;
@@ -161,5 +171,40 @@ final class SiteScanner
         }
 
         return $subjects;
+    }
+
+    /**
+     * Store each scanned subject's SEO and readability scores.
+     *
+     * Per-subject failure tolerance is deliberate: the scan's job is to report
+     * what is wrong with the site, and one page whose analysis throws must not
+     * cost the other nine hundred their scores.
+     *
+     * @param  list<ScannedSubject>  $subjects
+     */
+    private function refreshScores(array $subjects): void
+    {
+        if ($this->analysisCache === null) {
+            return;
+        }
+
+        $modelClasses = [];
+        foreach ($this->registry->all() as $handle => $source) {
+            $modelClasses[$handle] = $source->modelClass();
+        }
+
+        foreach ($subjects as $scanned) {
+            try {
+                $this->analysisCache->refresh(
+                    $scanned->subject,
+                    $modelClasses[$scanned->source] ?? null,
+                );
+            } catch (Throwable $e) {
+                Log::warning('SEO scan: a page score could not be refreshed.', [
+                    'subject' => $scanned->subject->key,
+                    'exception' => $e->getMessage(),
+                ]);
+            }
+        }
     }
 }

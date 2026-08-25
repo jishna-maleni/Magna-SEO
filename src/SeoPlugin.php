@@ -22,6 +22,7 @@ use Magna\Contracts\RegistersAdminResources;
 use Magna\Contracts\RegistersCommands;
 use Magna\Contracts\RegistersSettingsPages;
 use Magna\Plugins\Plugin;
+use Magna\Seo\Analysis\AnalysisCache;
 use Magna\Seo\Analysis\Checks\ContentLengthCheck;
 use Magna\Seo\Analysis\Checks\DescriptionLengthCheck;
 use Magna\Seo\Analysis\Checks\HeadingStructureCheck;
@@ -490,6 +491,7 @@ class SeoPlugin extends Plugin implements DecoratesDeliveryResponse, ExtendsEntr
                 ],
                 $app->make(ScanReporter::class),
                 $app->make(Scorecard::class),
+                $app->make(AnalysisCache::class),
             );
         });
     }
