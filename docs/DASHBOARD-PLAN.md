@@ -1,5 +1,19 @@
 # Magna SEO — Dashboard & Editor Experience Plan
 
+> **Status: delivered.** Every phase below is built, tested and shipped. The
+> sections are kept as the record of what was decided and why, not as outstanding
+> work. See the README for what the plugin does today.
+>
+> **One outstanding risk, and it is not code.** §2.2's `ExtendsEntryTable`
+> contract had to be added to the plugin SDK, whose source lives at
+> `C:/Users/jishn/Herd/magna-plugin-sdk` — a directory that is **not under version
+> control**. If that file is lost (a fresh SDK checkout, a `composer reinstall`
+> from a source copy predating it), every class implementing it becomes
+> unloadable and the admin panel fatals. `tests/Feature/SdkContractsTest.php`
+> turns that into a red test rather than a production outage, but the real fix is
+> putting the SDK directory under git. That is a decision about repository layout
+> and was deliberately left to a human.
+
 Goal: match and beat Yoast on the things a site owner and an editor actually
 touch every day — a dashboard that tells you what to fix, and a live score beside
 the content while you write it.

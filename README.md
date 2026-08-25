@@ -194,6 +194,7 @@ edited in the admin. Credentials are encrypted at rest.
 
 ## Documentation
 
+- [The admin screens](docs/admin.md)
 - [AI platforms: llms.txt and crawler control](docs/ai-platforms.md)
 - [Integrating a content plugin](docs/integration.md)
 - [Template tokens](docs/tokens.md)
