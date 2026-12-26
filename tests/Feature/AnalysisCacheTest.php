@@ -30,7 +30,7 @@ final class AnalysisCacheTest extends PluginTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->enablePlugin('magna/seo');
+        $this->enablePlugin('magna-cms/seo');
     }
 
     private function subject(string $id, string $title, string $body): SeoSubject

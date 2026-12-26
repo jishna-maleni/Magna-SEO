@@ -13,7 +13,7 @@ use Magna\Testing\PluginTestCase;
 
 final class SeoHeadRendererTest extends PluginTestCase
 {
-    protected string $plugin = 'magna/seo';
+    protected string $plugin = 'magna-cms/seo';
 
     private function subject(): SeoSubject
     {

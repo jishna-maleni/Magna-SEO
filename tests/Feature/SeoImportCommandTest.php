@@ -8,7 +8,7 @@ use Magna\Testing\PluginTestCase;
 
 final class SeoImportCommandTest extends PluginTestCase
 {
-    protected string $plugin = 'magna/seo';
+    protected string $plugin = 'magna-cms/seo';
 
     public function test_it_previews_a_wxr_file(): void
     {

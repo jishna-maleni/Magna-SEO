@@ -16,7 +16,7 @@ use Magna\Testing\PluginTestCase;
 
 final class SocialImageResolverTest extends PluginTestCase
 {
-    protected string $plugin = 'magna/seo';
+    protected string $plugin = 'magna-cms/seo';
 
     private function media(array $attributes = []): Media
     {

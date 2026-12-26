@@ -10,7 +10,7 @@ use Magna\Testing\PluginTestCase;
 
 final class DeliverySeoDecoratorTest extends PluginTestCase
 {
-    protected string $plugin = 'magna/seo';
+    protected string $plugin = 'magna-cms/seo';
 
     private function decorator(): DeliverySeoDecorator
     {

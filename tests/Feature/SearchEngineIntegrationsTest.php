@@ -25,7 +25,7 @@ final class SearchEngineIntegrationsTest extends PluginTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->enablePlugin('magna/seo');
+        $this->enablePlugin('magna-cms/seo');
         Cache::flush();
     }
 

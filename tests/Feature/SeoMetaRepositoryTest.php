@@ -11,7 +11,7 @@ use Magna\Testing\PluginTestCase;
 
 final class SeoMetaRepositoryTest extends PluginTestCase
 {
-    protected string $plugin = 'magna/seo';
+    protected string $plugin = 'magna-cms/seo';
 
     private SeoMetaRepository $repository;
 

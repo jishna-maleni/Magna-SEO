@@ -12,7 +12,7 @@ final class SeoScanCommandTest extends PluginTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->enablePlugin('magna/seo');
+        $this->enablePlugin('magna-cms/seo');
         $this->enablePlugin('magna/docs');
 
         // The repo ships a static public/robots.txt; point the shadowing check at a

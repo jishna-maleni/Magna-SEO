@@ -41,7 +41,7 @@ final class AdminPageRenderTest extends PluginTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->enablePlugin('magna/seo');
+        $this->enablePlugin('magna-cms/seo');
         $this->enablePlugin('magna/docs');
         config()->set('seo.robots.static_path', __DIR__.'/no-robots.txt');
 

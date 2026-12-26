@@ -23,7 +23,7 @@ final class ContentOverviewTest extends PluginTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->enablePlugin('magna/seo');
+        $this->enablePlugin('magna-cms/seo');
     }
 
     private function subject(string $id, bool $indexable = true): SeoSubject

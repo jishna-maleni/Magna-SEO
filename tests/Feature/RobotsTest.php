@@ -9,7 +9,7 @@ use Magna\Testing\PluginTestCase;
 
 final class RobotsTest extends PluginTestCase
 {
-    protected string $plugin = 'magna/seo';
+    protected string $plugin = 'magna-cms/seo';
 
     public function test_non_production_disallows_everything(): void
     {
